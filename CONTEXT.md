@@ -83,6 +83,12 @@ _Avoid_: Docente, instrutor
 Pessoa atendida pelo ministério, existente só como cadastro (nome, data de nascimento, Gênero, ativo/inativo); sem login. Nunca é excluída, só inativada.
 _Avoid_: Membro, jovem
 
+**Pequeno grupo**:
+Grupo de Adolescentes com um Líder responsável, gerido pelo Admin. Cada Adolescente pode pertencer a até um Pequeno grupo ativo.
+
+**Reunião de Pequenos grupos**:
+Evento único na igreja, compartilhado por todos os Pequenos grupos, com fim previsto por padrão três horas após o início.
+
 **Gênero**:
 Masculino ou Feminino, de cada Adolescente e de cada pessoa com conta; opcional nos cadastros antigos ("não informado") e obrigatório nos novos. Só usuários aprovados veem; nunca vai para Notificação, Assinatura de calendário ou exportação pública.
 _Avoid_: Sexo
@@ -100,6 +106,9 @@ _Avoid_: Nota, comentário, anotação
 **Chamada**:
 A lista de presença de uma aula de uma Categoria com chamada (a EBD): para cada Adolescente ativo, as Marcações daquele dia. Quem faz é o Admin, quem tem Função na Área da Categoria e o Professor e o Auxiliar daquela aula (que, para isso, veem nome e identificador dos Adolescentes ativos, nunca a data de nascimento), a partir do dia da aula; pode ser corrigida depois. Uma aula com Chamada não é excluída, só cancelada.
 _Avoid_: Lista, frequência
+
+**Chamada de Pequeno grupo**:
+Registro de presença dos Adolescentes vinculados ao Pequeno grupo no início da reunião, que o Líder responsável atual consulta e corrige, sem pontuação no Ranking anual da EBD. O Líder recebe um aviso ao fim da reunião caso a Chamada esteja pendente.
 
 **Marcação**:
 O que se marca para um Adolescente na Chamada (Presente, Trouxe bíblia, Trouxe visitante, Fez atividade), com ícone e pontos, cadastrada pelo Admin. Marcar qualquer uma marca também a de presença. Não se apaga, desativa-se.

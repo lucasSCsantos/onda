@@ -41,6 +41,36 @@ async function umaSerie() {
 }
 
 describe("criar Série", () => {
+  it.each([
+    {
+      frequencia: "semanal",
+      regra: { frequencia: "semanal", dias: [6], termino: { ocorrencias: 3 } },
+      datas: ["2031-02-01", "2031-02-08", "2031-02-15"],
+    },
+    {
+      frequencia: "mensal",
+      regra: { frequencia: "mensal", posicao: 2, diaDaSemana: 6, termino: { ocorrencias: 3 } },
+      datas: ["2031-02-01", "2031-03-08", "2031-04-12"],
+    },
+  ])("cria Pequeno grupo $frequencia com horário de fim em todas as Ocorrências", async ({ regra, datas }) => {
+    const lider = await comFuncoes("Líder do ensino", "lider", ["Líder do ensino"]);
+    const pequenoGrupo = await categoria("Pequeno grupo");
+    const { data } = await lider.cliente.rpc("criar_serie", {
+      categoria: pequenoGrupo.id,
+      regra,
+      primeiro_dia: datas[0],
+      ocorrencias: datas.map((dia) => ocorrencia(lider.id, {
+        inicio: `${dia}T18:00:00Z`,
+        fim: `${dia}T21:00:00Z`,
+        local: "",
+      })),
+    }).throwOnError();
+
+    const criadas = await ocorrenciasDa(data as string);
+    expect(criadas.map((o) => o.fim.slice(0, 16))).toEqual(datas.map((dia) => `${dia}T21:00`));
+    expect(criadas.map((o) => o.numero_da_ocorrencia)).toEqual([1, 2, 3]);
+  });
+
   it("guarda uma capa comum e troca a capa de uma única Ocorrência", async () => {
     const mariana = await comFuncoes("Mariana", "lider", [MARIANA]);
     const culto = await categoria("Culto");

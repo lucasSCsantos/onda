@@ -115,7 +115,9 @@ export async function gerarNotificacoes(db: SupabaseClient, agora = new Date()):
     },
     horaDoResumo: (config.data?.hora_do_resumo_semanal as number | undefined) ?? HORA_DO_RESUMO_PADRAO,
   });
-  if (devidas.length === 0) return 0;
+  const grupos = await db.rpc("gerar_lembretes_de_pequenos_grupos", { instante: agora.toISOString() }).throwOnError();
+  const lembretesDosGrupos = typeof grupos.data === "number" ? grupos.data : 0;
+  if (devidas.length === 0) return lembretesDosGrupos;
 
   const itens = devidas.map((d) => ({
     pessoa_id: d.pessoaId,
@@ -130,5 +132,5 @@ export async function gerarNotificacoes(db: SupabaseClient, agora = new Date()):
   }));
   const { data, error } = await db.rpc("criar_notificacoes_agendadas", { itens });
   if (error) throw falhou("gravar as Notificações devidas", error);
-  return typeof data === "number" ? data : 0;
+  return lembretesDosGrupos + (typeof data === "number" ? data : 0);
 }

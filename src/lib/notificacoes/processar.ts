@@ -11,6 +11,8 @@ import {
 import type { Status } from "@/dominio/eventos";
 import { entregar, type ConteudoDaNotificacao, type Dispositivo, type EnviadorDePush } from "@/dominio/push";
 
+const TAG_CHAMADA_PG = "chamada_pg:";
+
 // A rodada do agendador: reserva as Notificações devidas, decide o que fazer com cada uma (src/dominio/notificacoes.ts) e
 // executa. Fala com o banco pela chave de serviço que a rota passa e com o envio pelo adaptador `EnviadorDePush`, que os
 // testes trocam por um falso. Não importa `server-only` de propósito: nada aqui guarda segredo, e os testes do banco a usam.
@@ -47,6 +49,7 @@ type DoBanco = {
   /** Responsáveis de contas ativas, e Eventos com presença marcada: o que decide se o motivo do aviso ainda vale. */
   responsaveisAtivos: string[];
   comChamada: string[];
+  gruposPendentes: Set<string>;
 };
 
 export type ResumoDaRodada = {
@@ -76,7 +79,7 @@ export async function processarFila(db: SupabaseClient, { enviar, simulado = fal
   resumo.reservadas = reservadas.length;
   if (reservadas.length === 0) return resumo;
 
-  const dados = await carregar(db, reservadas);
+  const dados = await carregar(db, reservadas, agora);
 
   for (const n of reservadas) {
     try {
@@ -97,7 +100,7 @@ async function reservar(db: SupabaseClient, limite: number): Promise<Reservada[]
 }
 
 /** Preferências, dispositivos e Eventos de todas as reservadas, em poucas consultas. */
-async function carregar(db: SupabaseClient, reservadas: Reservada[]) {
+async function carregar(db: SupabaseClient, reservadas: Reservada[], agora: Date) {
   const pessoas = [...new Set(reservadas.map((n) => n.pessoa_id))];
   const eventos = [...new Set(reservadas.filter((n) => n.titulo === null && n.evento_id).map((n) => n.evento_id as string))];
 
@@ -116,19 +119,24 @@ async function carregar(db: SupabaseClient, reservadas: Reservada[]) {
   // Para conferir, na hora do envio, que o motivo do aviso ainda vale (aindaVale).
   const responsaveis = [...new Set(eventosDoBanco.map((e) => e.responsavel_id).filter((id): id is string => id !== null))];
   const paraChamada = reservadas.filter((n) => n.tipo === "chamada_pendente" && n.evento_id).map((n) => n.evento_id as string);
-  const [ativos, presencas] = await Promise.all([
+  const [ativos, presencas, gruposPendentes] = await Promise.all([
     responsaveis.length > 0 ? db.from("perfis").select("id").eq("ativo", true).in("id", responsaveis) : Promise.resolve({ data: [], error: null }),
     paraChamada.length > 0 ? db.from("presencas").select("evento_id").in("evento_id", paraChamada) : Promise.resolve({ data: [], error: null }),
+    reservadas.some((n) => n.tag?.startsWith(TAG_CHAMADA_PG))
+      ? db.rpc("chamadas_pendentes_de_pequenos_grupos", { instante: agora.toISOString() })
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  for (const consulta of [ativos, presencas]) {
+  for (const consulta of [ativos, presencas, gruposPendentes]) {
     if (consulta.error) throw new Error(`não foi possível ler os dados da fila (${consulta.error.code ?? "sem código"})`);
   }
+  const pendentes = (gruposPendentes.data ?? []) as { grupo_id: string; evento_id: string; lider_id: string }[];
   return {
     preferencias: (preferencias.data ?? []) as DoBanco["preferencias"],
     dispositivos: (dispositivos.data ?? []) as unknown as DoBanco["dispositivos"],
     eventos: eventosDoBanco,
     responsaveisAtivos: (ativos.data ?? []).map((p) => p.id as string),
     comChamada: [...new Set((presencas.data ?? []).map((p) => p.evento_id as string))],
+    gruposPendentes: new Set(pendentes.map((p) => `${p.grupo_id}/${p.evento_id}/${p.lider_id}`)),
   } satisfies DoBanco;
 }
 
@@ -152,7 +160,8 @@ async function processarUma(
   resumo: ResumoDaRodada,
 ) {
   // Conteúdo: o já gravado, ou o montado agora a partir do Evento. Sem Evento nem texto, não há o que enviar.
-  let obsoleta = false;
+  let obsoleta = n.tag?.startsWith(TAG_CHAMADA_PG)
+    && !dados.gruposPendentes.has(`${n.tag.slice(TAG_CHAMADA_PG.length)}/${n.evento_id}/${n.pessoa_id}`);
   let conteudo: ConteudoDaNotificacao | null = n.titulo && n.texto ? { titulo: n.titulo, texto: n.texto, tag: n.tag ?? "mural", url: n.url ?? "/" } : null;
   if (!conteudo && eTipoDeEvento(n.tipo)) {
     const evento = dados.eventos.find((e) => e.id === n.evento_id);

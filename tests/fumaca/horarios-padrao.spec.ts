@@ -119,3 +119,19 @@ test("Líder não edita os Horários padrão", async ({ page }) => {
   await page.goto("/admin/horarios");
   await expect(page).not.toHaveURL(/\/admin\/horarios/);
 });
+
+test("Pequeno grupo é um evento compartilhado e sugere fim três horas após o início", async ({ page }) => {
+  await entrarComo(page, "admin");
+  await page.goto(`/eventos/novo/${await categoria("Pequeno grupo")}?data=2031-02-01`);
+  const inicio = page.getByLabel("Hora", { exact: true });
+  const fim = page.getByLabel("Fim (hora)", { exact: true });
+  await expect(inicio).toHaveValue("15:00");
+  await expect(fim).toHaveValue("18:00");
+  await expect(page.getByLabel("Grupo", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Anfitrião", { exact: true })).toHaveCount(0);
+
+  await inicio.fill("22:30");
+  await inicio.press("Tab");
+  await expect(fim).toHaveValue("01:30");
+  await expect(page.getByLabel("Fim (data)", { exact: true })).toHaveValue("02/02/2031");
+});

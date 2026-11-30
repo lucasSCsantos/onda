@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { BotaoEnviar, Campo, CampoDeData, CampoDeDataEHora, CampoDeHora, CampoDeTextoLongo, GrupoDeRadio, Mensagens, Selecao, type Opcao } from "@/components/formulario";
 import { nativosDe } from "@/dominio/campos-nativos";
 import { TIPOS_DE_CAPA } from "@/dominio/capas";
 import type { CampoCadastrado } from "@/dominio/catalogo";
+import { formatarHora, lerHora, somarDiasA } from "@/dominio/datas-e-horas";
 import { camposDaCriacao, NOMES_DOS_STATUS, type Status } from "@/dominio/eventos";
 import { eCampoDeAula } from "@/dominio/professores";
 import { NOMES_DOS_ESCOPOS, type EscopoDeEdicao } from "@/dominio/series";
@@ -79,12 +80,18 @@ export function FormularioEvento({
             ? "Sem hora, o Evento é de dia inteiro."
             : `Sem hora, o Evento é de dia inteiro. O fim é ${exige("fim") ? "obrigatório" : "opcional"}.`}
         </legend>
-        <CampoDeData rotulo={rotuloDaData} name="data" defaultValue={valor("data")} required />
-        <CampoDeHora rotulo="Hora" name="hora" defaultValue={valor("hora")} />
-        {nativos.fim !== "oculto" && (
+        {repete && categoria.nome === "Pequeno grupo" && nativos.fim !== "oculto" ? (
+          <HorarioDoPequenoGrupo rotuloDaData={rotuloDaData} valor={valor} duracao={categoria.horarioPadrao?.duracaoMinutos} />
+        ) : (
           <>
-            <CampoDeData rotulo="Fim (data)" name="data_fim" defaultValue={valor("data_fim")} />
-            <CampoDeHora rotulo="Fim (hora)" name="hora_fim" defaultValue={valor("hora_fim")} />
+            <CampoDeData rotulo={rotuloDaData} name="data" defaultValue={valor("data")} required />
+            <CampoDeHora rotulo="Hora" name="hora" defaultValue={valor("hora")} />
+            {nativos.fim !== "oculto" && (
+              <>
+                <CampoDeData rotulo="Fim (data)" name="data_fim" defaultValue={valor("data_fim")} />
+                <CampoDeHora rotulo="Fim (hora)" name="hora_fim" defaultValue={valor("hora_fim")} />
+              </>
+            )}
           </>
         )}
       </fieldset>
@@ -132,6 +139,37 @@ export function FormularioEvento({
 }
 
 /** O que a edição de uma Ocorrência altera: só ela, as daqui em diante ou todas as que ainda podem mudar. */
+function HorarioDoPequenoGrupo({ rotuloDaData, valor, duracao }: {
+  rotuloDaData: string;
+  valor: (nome: string) => string;
+  duracao?: number | null;
+}) {
+  const [data, setData] = useState(() => valor("data"));
+  const [hora, setHora] = useState(() => valor("hora"));
+  const [fimManual, setFimManual] = useState<{ data: string; hora: string } | null>(null);
+  const minutos = lerHora(hora);
+  const fimEmMinutos = minutos !== null && duracao ? minutos + duracao : null;
+  const fimPadrao = fimEmMinutos === null ? { data: "", hora: "" } : {
+    data: fimEmMinutos >= 1440 ? somarDiasA(data, 1) : "",
+    hora: formatarHora(fimEmMinutos % 1440),
+  };
+  const inicioOriginal = data === valor("data") && hora === valor("hora");
+  const fim = fimManual ?? (inicioOriginal && (valor("data_fim") || valor("hora_fim"))
+    ? { data: valor("data_fim"), hora: valor("hora_fim") }
+    : fimPadrao);
+
+  return (
+    <>
+      <CampoDeData rotulo={rotuloDaData} name="data" value={data} onChange={setData} required />
+      <CampoDeHora rotulo="Hora" name="hora" value={hora} onChange={setHora} />
+      <CampoDeData rotulo="Fim (data)" name="data_fim" value={fim.data}
+        onChange={(novaData) => setFimManual({ ...fim, data: novaData })} />
+      <CampoDeHora rotulo="Fim (hora)" name="hora_fim" value={fim.hora}
+        onChange={(novaHora) => setFimManual({ ...fim, hora: novaHora })} />
+    </>
+  );
+}
+
 function EscopoDaEdicao({ escopos, valor }: { escopos: EscopoDeEdicao[]; valor: string }) {
   const escolhido = escopos.find((e) => e === valor) ?? "esta";
   return (

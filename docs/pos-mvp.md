@@ -11,10 +11,6 @@ Tudo o que ficou deliberadamente fora do MVP. Usa o vocabulário de `CONTEXT.md`
 ### Ranking anual
 - Feito na fase de Logs, presença e ranking (ADR 0005). Fica para depois: mostrar aos próprios Adolescentes.
 
-### Pequenos grupos
-- Hoje existe um único Pequeno grupo. Ele será dividido em dois (meninos e meninas).
-- No MVP "grupo" é um campo de escolha configurável. Depois, vínculo entre Adolescente e grupo, junto com a presença.
-
 ### Assinatura de calendário (iCal)
 - Um endereço por usuário.
 

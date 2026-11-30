@@ -5,7 +5,7 @@ import { diaEMes } from "@/components/aniversarios";
 import { Cabecalho } from "@/components/cabecalho";
 import { AtalhosDeFiltro } from "@/components/atalhos-de-filtro";
 import { FiltrosDeEventos } from "@/components/filtros-de-eventos";
-import { cartoesDeChamada, JANELA_MAXIMA } from "@/dominio/cartao-de-chamada";
+import { cartoesDeChamada, JANELA_MAXIMA, SEM_CHAMADA, type EstadoDoCartao } from "@/dominio/cartao-de-chamada";
 import { aniversariosVisiveis, aniversariantesDaSemana } from "@/dominio/aniversarios";
 import { podeGerenciarContas, telaInicial } from "@/dominio/acesso";
 import { diaDe, podeVerTodosOsEventos } from "@/dominio/eventos";
@@ -54,9 +54,24 @@ export default async function Inicio(props: PageProps<"/">) {
   // O cartão de Chamada é de quem é Professor ou Auxiliar da aula, seja Professor ou Líder; só as aulas dele entram na conta.
   const candidatas = (doProfessor ?? todos).filter((e) => e.temChamada && e.professores.includes(perfil.id));
   const [janela, feitas] = candidatas.length > 0 ? await Promise.all([janelaDaChamada(supabase), chamadasFeitas(supabase, candidatas.map((e) => e.id))]) : [0, new Set<string>()];
-  const cartoes = cartoesDeChamada(candidatas, { eu: perfil.id, agora, janelaDias: janela, feitas });
   const { meus, semana, alertas: aviso, depois } = montarTelaPrincipal(todos, { eu: perfil.id, agora, soMeus, filtros });
   const hoje = diaDe(agora);
+  const reunioesDeHoje = todos.filter((e) => e.categoria.nome === "Pequeno grupo"
+    && diaDe(e.inicio) === hoje && !SEM_CHAMADA.includes(e.status));
+  const cartoesDosGrupos = reunioesDeHoje.length ? await (async () => {
+    const [{ data: grupos }, { data: chamadas }] = await Promise.all([
+      supabase.from("pequenos_grupos").select("id, nome, criado_em").eq("lider_id", perfil.id).throwOnError(),
+      supabase.from("chamadas_de_pequeno_grupo").select("grupo_id, evento_id")
+        .in("evento_id", reunioesDeHoje.map((e) => e.id)).throwOnError(),
+    ]);
+    const concluidas = new Set(chamadas.map((c) => `${c.grupo_id}/${c.evento_id}`));
+    return reunioesDeHoje.flatMap((aula) => grupos.filter((g) => new Date(g.criado_em) <= aula.inicio).map((grupo) => {
+      const fim = aula.fim ?? new Date(aula.inicio.getTime() + 3 * 60 * 60_000);
+      const estado: EstadoDoCartao = concluidas.has(`${grupo.id}/${aula.id}`) ? "feita" : fim <= agora ? "pendente" : "de-hoje";
+      return { aula, estado, grupo };
+    }));
+  })() : [];
+  const cartoes = [...cartoesDeChamada(candidatas, { eu: perfil.id, agora, janelaDias: janela, feitas }), ...cartoesDosGrupos];
   const alternarSoMeus = new URLSearchParams([
     ...Object.entries(parametros).flatMap(([chave, valor]) => (chave === "so-meus" ? [] : [valor ?? []].flat().map((v) => [chave, v] as [string, string]))),
     ...(soMeus ? [] : [["so-meus", "1"] as [string, string]]),

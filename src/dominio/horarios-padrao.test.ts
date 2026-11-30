@@ -67,10 +67,10 @@ describe("padrão vindo do formulário do Admin", () => {
 });
 
 describe("catálogo inicial", () => {
-  it("EBD às 09:00 e Pequeno grupo às 15:00, sem duração", () => {
+  it("EBD às 09:00 e Pequeno grupo das 15:00 às 18:00", () => {
     expect(HORARIOS_PADRAO_INICIAIS).toEqual({
       EBD: { inicio: "09:00", duracaoMinutos: null },
-      "Pequeno grupo": { inicio: "15:00", duracaoMinutos: null },
+      "Pequeno grupo": { inicio: "15:00", duracaoMinutos: 180 },
     });
   });
 });

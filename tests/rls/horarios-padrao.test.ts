@@ -17,7 +17,7 @@ async function categoriaNova() {
 }
 
 describe("horários padrão das Categorias", () => {
-  it("depois da migração, EBD às 09:00 e Pequeno grupo às 15:00, sem duração; as demais sem padrão", async () => {
+  it("depois da migração, EBD às 09:00 e Pequeno grupo das 15:00 às 18:00", async () => {
     const nomes = CATALOGO_INICIAL.categorias.map((c) => c.nome);
     const { data } = await admin.from("categorias").select(`nome, ${COLUNAS}`).in("nome", nomes).throwOnError();
     expect(data).toHaveLength(nomes.length);

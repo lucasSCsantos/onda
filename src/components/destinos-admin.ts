@@ -7,6 +7,7 @@ export type DestinoDeAdmin = { href: string; rotulo: string; icone: LucideIcon }
 export const PAINEL: DestinoDeAdmin = { href: "/admin", rotulo: "Painel", icone: LayoutDashboard };
 export const SECOES_DE_ADMIN: DestinoDeAdmin[] = [
   { href: "/admin/usuarios", rotulo: "Usuários", icone: UserCog },
+  { href: "/admin/pequenos-grupos", rotulo: "Pequenos grupos", icone: ClipboardCheck },
   { href: "/admin/convites", rotulo: "Convites", icone: Ticket },
   { href: "/admin/catalogo", rotulo: "Catálogo", icone: Tags },
   { href: "/admin/horarios", rotulo: "Horários padrão", icone: Clock },

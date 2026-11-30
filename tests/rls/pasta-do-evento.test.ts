@@ -21,7 +21,7 @@ async function eventoNovo(nome: "EBD" | "Culto" | "Pequeno grupo", mudancas: Rec
   const cat = await categoria(nome);
   const obrigatorios = {
     EBD: () => ({ [cat.campo("Tema")]: "Tema de teste" }),
-    "Pequeno grupo": () => ({ [cat.campo("Grupo")]: "Grupo único" }),
+    "Pequeno grupo": () => ({}),
     Culto: () => ({}),
   };
   const campos = { ...obrigatorios[nome](), ...((mudancas.campos as Record<string, unknown> | undefined) ?? {}) };

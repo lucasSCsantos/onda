@@ -383,7 +383,7 @@ describe("notificações: o agendador", () => {
     const a = await lider("A");
     await dispositivo(a.cliente, a.id);
     const pg = await categoria("Pequeno grupo");
-    const { data } = await admin.from("eventos").insert({ ...eventoDe(pg.id, a.id, { titulo: "Pequeno grupo Alfa", local: "Casa da Maria, Rua 5", campos: { [pg.campo("Grupo")]: "Grupo único" } }), criado_por: await criadorDosEventos() }).select("id").single().throwOnError();
+    const { data } = await admin.from("eventos").insert({ ...eventoDe(pg.id, a.id, { titulo: "Pequeno grupo Alfa", local: "Casa da Maria, Rua 5" }), criado_por: await criadorDosEventos() }).select("id").single().throwOnError();
     const falso = envioFalso();
 
     await rodada([a.id], { enviar: falso.enviar, agora: meioDiaDeSalvador });

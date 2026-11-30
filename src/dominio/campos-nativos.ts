@@ -44,7 +44,7 @@ export function nativosDe(categoria: { nativos?: Partial<NativosDaCategoria> }):
  */
 export const NATIVOS_INICIAIS: Record<string, Partial<NativosDaCategoria>> = {
   EBD: { link: "oculto" },
-  "Pequeno grupo": { link: "oculto" },
+  "Pequeno grupo": { local: "oculto", fim: "obrigatorio", link: "oculto" },
   Culto: { observacoes: "oculto" },
   "Ensaio de louvor": { observacoes: "oculto", link: "oculto" },
   "Reunião de liderança": { link: "oculto" },

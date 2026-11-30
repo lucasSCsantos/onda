@@ -15,7 +15,7 @@ export const DURACAO_MAXIMA_EM_MINUTOS = 24 * 60 - 1;
  */
 export const HORARIOS_PADRAO_INICIAIS: Record<string, HorarioPadrao> = {
   EBD: { inicio: "09:00", duracaoMinutos: null },
-  "Pequeno grupo": { inicio: "15:00", duracaoMinutos: null },
+  "Pequeno grupo": { inicio: "15:00", duracaoMinutos: 180 },
 };
 
 /** O padrão como veio do formulário do Admin; vazio limpa o valor. */

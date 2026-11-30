@@ -13,6 +13,7 @@ type Destino = { href: string; rotulo: string; icone: LucideIcon };
 const CALENDARIO: Destino = { href: "/calendario", rotulo: "Calendário", icone: CalendarDays };
 const ADOLESCENTES: Destino = { href: "/adolescentes", rotulo: "Adolescentes", icone: Users };
 const PRESENCA: Destino = { href: "/presenca", rotulo: "Presença", icone: ClipboardCheck };
+const PEQUENOS_GRUPOS: Destino = { href: "/pequenos-grupos", rotulo: "Pequenos grupos", icone: Users };
 const ARQUIVOS: Destino = { href: "/arquivos", rotulo: "Arquivos", icone: FolderOpen };
 const RANKING: Destino = { href: "/ranking", rotulo: "Ranking", icone: Trophy };
 const PROFESSORES: Destino = { href: CAMINHO_DOS_PROFESSORES, rotulo: "Professores", icone: GraduationCap };
@@ -50,7 +51,7 @@ export function MenuDoCabecalho({
 }) {
   const destinos = [
     ...(calendario ? [CALENDARIO] : []),
-    ...(lideranca ? [ADOLESCENTES, PRESENCA, RANKING, ARQUIVOS] : []),
+    ...(lideranca ? [ADOLESCENTES, PRESENCA, PEQUENOS_GRUPOS, RANKING, ARQUIVOS] : []),
     // O Admin chega a Professores pelo menu da administração, dentro do Admin.
     ...(professores && !admin ? [PROFESSORES] : []),
     ...(admin ? [ADMINISTRACAO] : []),
