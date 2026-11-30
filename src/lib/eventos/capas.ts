@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { MAXIMO_DA_CAPA, TIPOS_DE_CAPA } from "@/dominio/capas";
 import { criarClienteDoGoogle, lerCredenciais } from "@/lib/drive/google";
+import { ErroDoDrive } from "@/dominio/drive";
 
 export const PASTA_DE_CAPAS = "Capas de Eventos";
 
@@ -40,7 +41,9 @@ export async function enviarCapa(arquivo: File, raiz: string | null): Promise<{ 
     const pasta = await drive.buscarPasta(PASTA_DE_CAPAS, raiz) ?? await drive.criarPasta(PASTA_DE_CAPAS, raiz);
     const nome = `${createHash("sha256").update(imagem).digest("hex")}.webp`;
     return { id: await drive.enviarCapa(pasta.id, nome, imagem) };
-  } catch {
-    return { erro: "Não foi possível enviar a capa ao Drive. Verifique a configuração ou tente novamente." };
+  } catch (erro) {
+    const detalhe = erro instanceof ErroDoDrive ? erro.message : "erro inesperado no envio da capa";
+    console.error("Não foi possível enviar capa ao Drive:", detalhe);
+    return { erro: `Não foi possível enviar a capa ao Drive. ${detalhe}` };
   }
 }
