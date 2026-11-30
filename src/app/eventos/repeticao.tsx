@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { Campo, CampoDeData, Radio, Selecao } from "@/components/formulario";
-import { MAXIMO_DE_MESES, MAXIMO_DE_OCORRENCIAS } from "@/dominio/series";
+import { MAXIMO_DE_MESES, MAXIMO_DE_OCORRENCIAS, NOMES_DOS_DIAS, POSICOES_MENSAIS, ROTULOS_DAS_POSICOES } from "@/dominio/series";
 
 /** A repetição de um Evento novo: com ela, o Evento vira uma Série. `valor` devolve o que foi digitado, depois de um erro. */
 export function Repeticao({ valor }: { valor: (nome: string) => string }) {
   const [frequencia, setFrequencia] = useState(valor("repeticao"));
   const [terminoPor, setTerminoPor] = useState(valor("termino_por") || "contagem");
+  const mensal = frequencia === "mensal";
+  const maximo = mensal ? MAXIMO_DE_MESES + 1 : MAXIMO_DE_OCORRENCIAS;
 
   return (
     <fieldset className="flex flex-col gap-3 rounded-lg border border-borda p-3">
@@ -20,14 +22,35 @@ export function Repeticao({ valor }: { valor: (nome: string) => string }) {
         opcoes={[
           { valor: "", texto: "Não repete" },
           { valor: "semanal", texto: "Toda semana" },
+          { valor: "mensal", texto: "Todo mês" },
         ]}
       />
 
       {frequencia && (
         <>
+          {mensal && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Selecao
+                rotulo="Posição no mês"
+                name="repeticao_posicao"
+                defaultValue={valor("repeticao_posicao")}
+                opcoes={POSICOES_MENSAIS.map((p) => ({ valor: String(p), texto: ROTULOS_DAS_POSICOES[p] }))}
+                required
+              />
+              <Selecao
+                rotulo="Dia da semana"
+                name="repeticao_dia"
+                defaultValue={valor("repeticao_dia")}
+                opcoes={NOMES_DOS_DIAS.map((dia, i) => ({ valor: String(i), texto: dia }))}
+                required
+              />
+            </div>
+          )}
           <p className="text-sm text-texto-suave">
-            A Série repete no máximo toda semana, por até {MAXIMO_DE_MESES} meses, no dia da semana da data acima. Cada data vira um Evento
-            numerado, na ordem das datas, que você pode editar à parte.
+            {mensal
+              ? "A primeira Ocorrência fica na data acima. A regra mensal vale a partir do mês seguinte."
+              : "A Série repete no dia da semana da data acima."}{" "}
+            Cada Ocorrência é numerada e pode ser editada à parte.
           </p>
 
           <fieldset className="flex flex-col gap-2">
@@ -43,11 +66,11 @@ export function Repeticao({ valor }: { valor: (nome: string) => string }) {
                 />
               </div>
               <Campo
-                rotulo={`Depois de quantas Ocorrências (até ${MAXIMO_DE_OCORRENCIAS}, dentro de ${MAXIMO_DE_MESES} meses)`}
+                rotulo={`Depois de quantas Ocorrências (até ${maximo}, dentro de ${MAXIMO_DE_MESES} meses)`}
                 name="termino_ocorrencias"
                 type="number"
                 min={1}
-                max={MAXIMO_DE_OCORRENCIAS}
+                max={maximo}
                 defaultValue={valor("termino_ocorrencias") || "8"}
                 onFocus={() => setTerminoPor("contagem")}
               />

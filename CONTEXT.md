@@ -11,7 +11,7 @@ Qualquer item do calendário (uma EBD, uma gincana, uma postagem), com categoria
 _Avoid_: Atividade, compromisso
 
 **Série**:
-O molde recorrente que gera Ocorrências (a "EBD semanal"); editar "esta e as seguintes" ou "toda a série" altera as Ocorrências afetadas sem dividir a Série nem tirá-las dela. Repete no máximo toda semana, por até 6 meses; cada Ocorrência leva um número na ordem das datas ("Aula de EBD · 3"), que não muda se outra for cancelada.
+O molde recorrente que gera Ocorrências (a "EBD semanal"). Pode repetir semanalmente ou mensalmente por até 12 meses. Na repetição mensal, escolhe-se a posição e o dia da semana (por exemplo, segundo sábado ou último domingo). A primeira Ocorrência fica na data informada, e a regra mensal vale a partir do mês seguinte. Cada Ocorrência leva um número na ordem das datas ("Aula de EBD · 3"), que não muda se outra for cancelada. Editar "esta e as seguintes" ou "toda a série" altera as Ocorrências afetadas sem dividir a Série nem tirá-las dela.
 _Avoid_: Recorrência, evento recorrente
 
 **Ocorrência**:

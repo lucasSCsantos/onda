@@ -4,11 +4,15 @@ import { dataLocal, meiaNoite } from "./fuso";
 
 /**
  * Uma Série é o molde recorrente: a regra abaixo gera as Ocorrências, que são Eventos comuns e passam a viver por
- * conta própria. Repete no máximo toda semana, por até 6 meses a partir do primeiro dia. Os dias são datas civis
+ * conta própria. Repete semanal ou mensalmente, por até 12 meses a partir do primeiro dia. Os dias são datas civis
  * `AAAA-MM-DD` no fuso do Mural; o dia da semana vai de 0 (domingo) a 6.
  */
 /** `dias` é uma lista só para manter o formato da regra gravada; a regra aceita no máximo um dia da semana. */
-export type Repeticao = { frequencia: "semanal"; dias: number[] };
+export const POSICOES_MENSAIS = [1, 2, 3, 4, "ultimo"] as const;
+type PosicaoMensal = (typeof POSICOES_MENSAIS)[number];
+export type Repeticao =
+  | { frequencia: "semanal"; dias: number[] }
+  | { frequencia: "mensal"; posicao: PosicaoMensal; diaDaSemana: number };
 
 export type Termino = { data: string } | { ocorrencias: number };
 
@@ -18,21 +22,24 @@ export type RegraDaSerie = Repeticao & { termino: Termino };
 export type EntradaDeRegra = {
   frequencia: string;
   dias: string[];
+  posicao?: string;
+  diaDaSemana?: string;
   terminoPor: string;
   terminoData: string;
   terminoOcorrencias: string;
 };
 
-/** Teto de segurança de Ocorrências por Série; o limite de 6 meses costuma chegar antes. */
-export const MAXIMO_DE_OCORRENCIAS = 52;
+/** Uma primeira Ocorrência mais até 52 semanas. */
+export const MAXIMO_DE_OCORRENCIAS = 53;
 
 /** Quantos meses, a partir do primeiro dia, uma Série pode durar. */
-export const MAXIMO_DE_MESES = 6;
+export const MAXIMO_DE_MESES = 12;
 
 /** A mensagem de todo bloqueio de frequência ou de período, a mesma que o formulário mostra de antemão. */
 export const LIMITE_DA_SERIE = `A Série repete no máximo toda semana, por até ${MAXIMO_DE_MESES} meses.`;
 
 export const NOMES_DOS_DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+export const ROTULOS_DAS_POSICOES = { 1: "Primeiro", 2: "Segundo", 3: "Terceiro", 4: "Quarto", ultimo: "Último" };
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const DATA = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -50,7 +57,7 @@ function numeroDoDia(dia: string): number | null {
 const diaDoNumero = (numero: number) => new Date(numero * DIA_MS).toISOString().slice(0, 10);
 const diaDaSemana = (numero: number) => new Date(numero * DIA_MS).getUTCDay();
 
-/** O último dia que a Série pode ter: o mesmo dia, 6 meses depois (num mês mais curto, o último dia dele). */
+/** O último dia que a Série pode ter: o mesmo dia 12 meses depois, ajustado ao último dia do mês. */
 function ultimoDiaPermitido(primeiro: number): number {
   const inicio = new Date(primeiro * DIA_MS);
   const alvo = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth() + MAXIMO_DE_MESES, 1));
@@ -61,10 +68,17 @@ function ultimoDiaPermitido(primeiro: number): number {
 
 /** Confere o que veio do formulário e monta a regra. `primeiroDia` é a data do Evento modelo. */
 export function lerRegra(entrada: EntradaDeRegra, primeiroDia: string): { regra: RegraDaSerie } | { erro: string } {
-  if (entrada.frequencia !== "semanal") return { erro: LIMITE_DA_SERIE };
+  if (entrada.frequencia !== "semanal" && entrada.frequencia !== "mensal") return { erro: LIMITE_DA_SERIE };
 
   const termino = lerTermino(entrada, primeiroDia);
   if ("erro" in termino) return termino;
+
+  if (entrada.frequencia === "mensal") {
+    const posicao = POSICOES_MENSAIS.find((p) => String(p) === entrada.posicao);
+    if (posicao === undefined) return { erro: "Escolha uma posição no mês válida." };
+    if (!/^[0-6]$/.test(entrada.diaDaSemana ?? "")) return { erro: "Escolha um dia da semana válido." };
+    return { regra: { frequencia: "mensal", posicao, diaDaSemana: Number(entrada.diaDaSemana), termino: termino.termino } };
+  }
 
   const dias = [...new Set(entrada.dias.map(Number))];
   if (dias.length > 1) return { erro: LIMITE_DA_SERIE };
@@ -95,7 +109,17 @@ function lerTermino(entrada: EntradaDeRegra, primeiroDia: string): { termino: Te
   return { erro: "Escolha o término da Série: por data ou por número de Ocorrências." };
 }
 
-/** Os dias das Ocorrências, a partir de `primeiroDia` (inclusive) até o término, dentro dos 6 meses. */
+/** A data mensal é calculada a partir do primeiro ou último dia do mês. */
+function diaMensal(ano: number, mes: number, regra: Extract<Repeticao, { frequencia: "mensal" }>): number {
+  if (regra.posicao === "ultimo") {
+    const ultimo = Date.UTC(ano, mes + 1, 0) / DIA_MS;
+    return ultimo - ((diaDaSemana(ultimo) - regra.diaDaSemana + 7) % 7);
+  }
+  const primeiro = Date.UTC(ano, mes, 1) / DIA_MS;
+  return primeiro + ((regra.diaDaSemana - diaDaSemana(primeiro) + 7) % 7) + 7 * (regra.posicao - 1);
+}
+
+/** Os dias das Ocorrências, a partir de `primeiroDia` até o término. */
 export function expandirSerie(regra: RegraDaSerie, primeiroDia: string): { datas: string[] } | { erro: string } {
   const primeiro = numeroDoDia(primeiroDia);
   if (primeiro === null) return { erro: "Informe a data do Evento." };
@@ -105,11 +129,21 @@ export function expandirSerie(regra: RegraDaSerie, primeiroDia: string): { datas
 
   const quantas = "ocorrencias" in regra.termino ? regra.termino.ocorrencias : MAXIMO_DE_OCORRENCIAS;
   const datas: string[] = [];
-  for (let dia = primeiro; dia <= (ate ?? limite) && datas.length < quantas; dia++) {
-    if (regra.dias.includes(diaDaSemana(dia))) datas.push(diaDoNumero(dia));
+  if (regra.frequencia === "mensal") {
+    const inicio = new Date(primeiro * DIA_MS);
+    datas.push(primeiroDia);
+    for (let mes = 1; mes <= MAXIMO_DE_MESES && datas.length < quantas; mes++) {
+      const dia = diaMensal(inicio.getUTCFullYear(), inicio.getUTCMonth() + mes, regra);
+      if (dia > (ate ?? limite)) break;
+      datas.push(diaDoNumero(dia));
+    }
+  } else {
+    for (let dia = primeiro; dia <= (ate ?? limite) && datas.length < quantas; dia++) {
+      if (regra.dias.includes(diaDaSemana(dia))) datas.push(diaDoNumero(dia));
+    }
   }
 
-  // Contando Ocorrências, o último dia pedido tem de caber nos 6 meses.
+  // Contando Ocorrências, o último dia pedido tem de caber no período.
   if ("ocorrencias" in regra.termino && datas.length < quantas) return { erro: LIMITE_DA_SERIE };
   if (datas.length === 0) return { erro: "Nenhuma data cai nessa regra." };
   return { datas };
@@ -140,7 +174,7 @@ export function ocorrenciasDe(modelo: Evento, dias: string[]): Evento[] {
 
 /**
  * Uma Série nova a partir do Evento lido do formulário: a regra e as Ocorrências, a partir da data do Evento.
- * A primeira Ocorrência é o primeiro dia, daquela data em diante, que cai na regra.
+ * Na mensal, a primeira Ocorrência é o Evento modelo, e a regra vale a partir do mês seguinte.
  */
 export function lerSerie(modelo: Evento, entrada: EntradaDeRegra): { regra: RegraDaSerie; primeiroDia: string; ocorrencias: Evento[] } | { erro: string } {
   const primeiroDia = diaDe(modelo.inicio);
@@ -156,6 +190,12 @@ const NOMES_NO_PLURAL = ["domingos", "segundas", "terças", "quartas", "quintas"
 /** A regra em português, para a tela: "Toda semana, domingos, por 8 Ocorrências". */
 export function descreverRegra(regra: RegraDaSerie): string {
   const termino = "data" in regra.termino ? `até ${formatarDia(regra.termino.data)}` : `por ${regra.termino.ocorrencias} Ocorrências`;
+  if (regra.frequencia === "mensal") {
+    const dia = NOMES_DOS_DIAS[regra.diaDaSemana];
+    const posicao = ROTULOS_DAS_POSICOES[regra.posicao].toLowerCase();
+    const ordinal = regra.diaDaSemana > 0 && regra.diaDaSemana < 6 ? posicao.replace(/o$/, "a") : posicao;
+    return `Todo mês, na data inicial e depois no dia correspondente (${ordinal} ${dia}), ${termino}`;
+  }
   return `Toda semana, ${regra.dias.map((d) => NOMES_NO_PLURAL[d]).join(", ")}, ${termino}`;
 }
 

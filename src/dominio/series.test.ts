@@ -49,6 +49,17 @@ function erroDe(mudancas: Partial<EntradaDeRegra>, primeiroDia = "2026-10-21"): 
 }
 
 describe("expandir Séries", () => {
+  it("mantém a primeira data e só aplica o segundo sábado a partir do mês seguinte", () => {
+    expect(datas({ frequencia: "mensal", posicao: "2", diaDaSemana: "6" }, "2026-08-01")).toEqual([
+      "2026-08-01", "2026-09-12", "2026-10-10", "2026-11-14",
+    ]);
+  });
+
+  it("encontra o último domingo mesmo quando é o quinto do mês", () => {
+    expect(datas({ frequencia: "mensal", posicao: "ultimo", diaDaSemana: "0", terminoOcorrencias: "2" }, "2026-10-25")).toEqual([
+      "2026-10-25", "2026-11-29",
+    ]);
+  });
   it("sem dia escolhido, repete toda semana no dia da semana do primeiro dia", () => {
     expect(datas({}, "2026-10-25")).toEqual(["2026-10-25", "2026-11-01", "2026-11-08", "2026-11-15"]);
   });
@@ -68,32 +79,31 @@ describe("expandir Séries", () => {
   });
 
   it("recusa repetição mais frequente que semanal, com a mensagem do limite", () => {
-    const limite = /repete no máximo toda semana, por até 6 meses/i;
+    const limite = /repete no máximo toda semana, por até 12 meses/i;
     expect(erroDe({ frequencia: "diaria" })).toMatch(limite);
     expect(erroDe({ frequencia: "quinzenal" })).toMatch(limite);
-    expect(erroDe({ frequencia: "mensal" })).toMatch(limite);
+    expect(erroDe({ frequencia: "mensal", posicao: "5", diaDaSemana: "0" })).toMatch(/posição/i);
+    expect(erroDe({ frequencia: "mensal", posicao: "2", diaDaSemana: "" })).toMatch(/dia da semana/i);
     expect(erroDe({ frequencia: "" })).toMatch(limite);
     // Dois dias na semana é mais frequente que semanal.
     expect(erroDe({ dias: [DOMINGO, QUARTA] })).toMatch(limite);
   });
 
-  it("aceita Série de até 6 meses a partir do primeiro dia, inclusive no último dia", () => {
-    expect(erroDe({ terminoPor: "data", terminoData: "2027-04-21" })).toBeNull();
-    expect(datas({ terminoPor: "data", terminoData: "2027-04-21" }, "2026-10-21")).toHaveLength(27);
+  it("aceita Série de até 12 meses a partir do primeiro dia, inclusive no último dia", () => {
+    expect(datas({ terminoPor: "data", terminoData: "2027-10-21" }, "2026-10-21")).toHaveLength(53);
   });
 
-  it("recusa período maior que 6 meses, por data ou por número de Ocorrências", () => {
-    const limite = /repete no máximo toda semana, por até 6 meses/i;
-    expect(erroDe({ terminoPor: "data", terminoData: "2027-04-22" })).toMatch(limite);
+  it("recusa período maior que 12 meses, por data ou por número de Ocorrências", () => {
+    const limite = /repete no máximo toda semana, por até 12 meses/i;
+    expect(erroDe({ terminoPor: "data", terminoData: "2027-10-22" })).toMatch(limite);
     expect(erroDe({ terminoPor: "data", terminoData: "2040-12-31" })).toMatch(limite);
-    // 28 semanais a partir de 21/10 terminam em 28/04/2027, depois dos 6 meses.
-    expect(erroDe({ terminoOcorrencias: "28" })).toMatch(limite);
-    expect(erroDe({ terminoOcorrencias: "27" })).toBeNull();
+    expect(erroDe({ frequencia: "mensal", posicao: "ultimo", diaDaSemana: "0", terminoOcorrencias: "13" })).toMatch(limite);
+    expect(erroDe({ terminoOcorrencias: "53" })).toBeNull();
   });
 
-  it("recusa mais de 52 Ocorrências", () => {
-    expect(MAXIMO_DE_OCORRENCIAS).toBe(52);
-    expect(erroDe({ terminoOcorrencias: "53" })).toMatch(/de 1 a 52 Ocorrências/);
+  it("recusa mais de 53 Ocorrências", () => {
+    expect(MAXIMO_DE_OCORRENCIAS).toBe(53);
+    expect(erroDe({ terminoOcorrencias: "54" })).toMatch(/de 1 a 53 Ocorrências/);
   });
 
   it("recusa regra incompleta ou impossível", () => {
@@ -198,9 +208,11 @@ describe("editar só esta", () => {
     expect(ok(editar(serie(), "3", "esta", { status: "cancelado" })).map((a) => a.id)).toEqual(["3"]);
   });
 
-  it("a Ocorrência pode mudar de data e horário sem sair da Série", () => {
-    const [alteracao] = ok(editar(serie(), "3", "esta", { inicio: dia("2026-11-16"), fim: null }));
-    expect(diaDe(alteracao.evento.inicio)).toBe("2026-11-16");
+  it("remarca só a Ocorrência escolhida e a marca como editada", () => {
+    const inicio = dia("2026-11-16");
+    const alteracoes = ok(editar(serie(), "3", "esta", { inicio, fim: null }));
+    expect(alteracoes).toHaveLength(1);
+    expect(alteracoes[0]).toMatchObject({ id: "3", editada: true, evento: { inicio } });
   });
 
   it("uma Realizada ou Cancelada só é editada, individualmente, pelo Admin", () => {

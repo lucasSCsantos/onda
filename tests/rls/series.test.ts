@@ -41,6 +41,32 @@ async function umaSerie() {
 }
 
 describe("criar Série", () => {
+  it("cria Culto mensal com uma primeira data excepcional e rejeita duas Ocorrências no mês inicial", async () => {
+    const mariana = await comFuncoes("Mariana", "lider", [MARIANA]);
+    const culto = await categoria("Culto");
+    const argumento = {
+      categoria: culto.id,
+      regra: { frequencia: "mensal", posicao: 2, diaDaSemana: 6, termino: { ocorrencias: 3 } },
+      primeiro_dia: "2031-02-01",
+    };
+    const paraDatas = (datas: string[]) =>
+      datas.map((data) => ocorrencia(mariana.id, { inicio: `${data}T12:00:00Z`, fim: null }));
+    const invalida = await mariana.cliente.rpc("criar_serie", {
+      ...argumento,
+      ocorrencias: paraDatas(["2031-02-01", "2031-02-08", "2031-03-08"]),
+    });
+    expect(invalida.error?.message).toMatch(/regra mensal/);
+
+    const datas = ["2031-02-01", "2031-03-08", "2031-04-12"];
+    const { data } = await mariana.cliente.rpc("criar_serie", {
+      ...argumento,
+      ocorrencias: paraDatas(datas),
+    }).throwOnError();
+    const criadas = await ocorrenciasDa(data as string);
+    expect(criadas.map((o) => o.inicio.slice(0, 10))).toEqual(datas);
+    expect(criadas.map((o) => o.numero_da_ocorrencia)).toEqual([1, 2, 3]);
+  });
+
   it("quem tem Função na Área da Categoria cria a Série com todas as Ocorrências", async () => {
     const beythel = await comFuncoes("Beythel", "lider", ["Líder do louvor"]);
     const ensaio = await categoria("Ensaio de louvor");
@@ -110,7 +136,7 @@ describe("criar Série", () => {
 });
 
 describe("limites e numeração da Série", () => {
-  const LIMITE = /no máximo toda semana, por até 6 meses/;
+  const LIMITE = /no máximo toda semana, por até 12 meses/;
 
   /** `n` Ocorrências semanais a partir de amanhã. */
   const semanais = (responsavel: string | null, n: number) =>
@@ -163,20 +189,20 @@ describe("limites e numeração da Série", () => {
     expect(error).not.toBeNull();
   });
 
-  it("aceita até 6 meses a partir do primeiro dia", async () => {
-    const { error } = await criarComo(26); // a 26ª semanal começa 25 semanas depois do primeiro dia
+  it("aceita 53 Ocorrências semanais dentro de 12 meses", async () => {
+    const { error } = await criarComo(53);
     expect(error).toBeNull();
   });
 
-  it("recusa Ocorrência além de 6 meses, e nada fica gravado", async () => {
-    const { error } = await criarComo(30);
+  it("recusa Ocorrência além de 12 meses", async () => {
+    const { error } = await criarComo(3, REGRA, "2000-01-01");
     expect(error?.message).toMatch(LIMITE);
   });
 
-  it("recusa mais de 52 Ocorrências", async () => {
+  it("recusa mais de 53 Ocorrências", async () => {
     const mariana = await comFuncoes("Mariana", "lider", [MARIANA]);
     const culto = await categoria("Culto");
-    const mesmoDia = Array.from({ length: 53 }, (_, i) => ocorrencia(mariana.id, { inicio: daqui(24 + i), fim: null }));
+    const mesmoDia = Array.from({ length: 54 }, (_, i) => ocorrencia(mariana.id, { inicio: daqui(24 + i), fim: null }));
     const { error } = await mariana.cliente.rpc("criar_serie", { categoria: culto.id, regra: REGRA, primeiro_dia: daqui(24).slice(0, 10), ocorrencias: mesmoDia });
     expect(error?.message).toMatch(LIMITE);
   });
@@ -184,7 +210,7 @@ describe("limites e numeração da Série", () => {
   it("recusa repetição mais frequente que semanal", async () => {
     for (const regra of [
       { frequencia: "quinzenal", dias: [0], termino: { ocorrencias: 3 } },
-      { frequencia: "mensal", posicao: 1, diaDaSemana: 0, termino: { ocorrencias: 3 } },
+      { frequencia: "mensal", posicao: 5, diaDaSemana: 0, termino: { ocorrencias: 3 } },
       { frequencia: "semanal", dias: [0, 3], termino: { ocorrencias: 3 } },
     ]) {
       const { error } = await criarComo(3, regra);

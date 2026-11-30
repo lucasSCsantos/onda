@@ -46,6 +46,8 @@ function entradaDaRegra(dados: FormData): EntradaDeRegra {
   return {
     frequencia: campoTexto(dados, "repeticao"),
     dias: [],
+    posicao: campoTexto(dados, "repeticao_posicao"),
+    diaDaSemana: campoTexto(dados, "repeticao_dia"),
     terminoPor: campoTexto(dados, "termino_por"),
     terminoData: campoTexto(dados, "termino_data"),
     terminoOcorrencias: campoTexto(dados, "termino_ocorrencias"),
