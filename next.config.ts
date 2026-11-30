@@ -5,6 +5,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // As instruções para agentes ficam no CLAUDE.md; sem isso o `next dev` cria um AGENTS.md.
   agentRules: false,
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async headers() {
     // O navegador precisa rever o service worker a cada abertura para que atualizações cheguem.
     return [

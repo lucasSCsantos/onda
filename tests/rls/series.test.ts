@@ -41,6 +41,27 @@ async function umaSerie() {
 }
 
 describe("criar Série", () => {
+  it("guarda uma capa comum e troca a capa de uma única Ocorrência", async () => {
+    const mariana = await comFuncoes("Mariana", "lider", [MARIANA]);
+    const culto = await categoria("Culto");
+    const { data } = await mariana.cliente.rpc("criar_serie", {
+      categoria: culto.id,
+      regra: REGRA,
+      primeiro_dia: daqui(24).slice(0, 10),
+      ocorrencias: tresDomingos(mariana.id).map((o) => ({ ...o, capa_drive_id: "capa_comum" })),
+    }).throwOnError();
+    const serie = data as string;
+    const criadas = await ocorrenciasDa(serie);
+    expect(criadas.map((o) => o.capa_drive_id)).toEqual(["capa_comum", "capa_comum", "capa_comum"]);
+
+    await mariana.cliente.rpc("editar_serie", {
+      serie,
+      escopo: "esta",
+      alteracoes: [alteracao(criadas[1], { capa_drive_id: "capa_individual" })],
+    }).throwOnError();
+    expect((await ocorrenciasDa(serie)).map((o) => o.capa_drive_id)).toEqual(["capa_comum", "capa_individual", "capa_comum"]);
+  });
+
   it("cria Culto mensal com uma primeira data excepcional e rejeita duas Ocorrências no mês inicial", async () => {
     const mariana = await comFuncoes("Mariana", "lider", [MARIANA]);
     const culto = await categoria("Culto");

@@ -27,6 +27,7 @@ import { podeVerHistoricoDoEvento } from "@/dominio/logs";
 import { descreverRegra, formatarDia } from "@/dominio/series";
 import { podeEditarSoAsObservacoes } from "@/dominio/professores";
 import { arquivosDaPastaDoEvento } from "@/lib/arquivos/consultas";
+import { CapaDoEvento } from "../capa-do-evento";
 import { configuracoes } from "@/lib/configuracoes/consultas";
 import { exigirMural } from "@/lib/contas/perfil";
 import { areasDaPessoa, evento as buscarEvento, pessoas, pessoasDaAula, serie as buscarSerie, type EventoCompleto } from "@/lib/eventos/consultas";
@@ -126,6 +127,7 @@ export default async function PaginaEvento(props: PageProps<"/eventos/[id]">) {
     <>
       <Cabecalho admin={podeGerenciarContas(eu)} lideranca={lideranca} calendario />
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8">
+        {evento.temCapa && <CapaDoEvento evento={evento.id} />}
         <Link href="/" className="text-sm text-texto-suave hover:text-texto">
           ‹ Eventos
         </Link>

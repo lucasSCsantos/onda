@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { BotaoEnviar, Campo, CampoDeData, CampoDeDataEHora, CampoDeHora, CampoDeTextoLongo, GrupoDeRadio, Mensagens, Selecao, type Opcao } from "@/components/formulario";
 import { nativosDe } from "@/dominio/campos-nativos";
+import { TIPOS_DE_CAPA } from "@/dominio/capas";
 import type { CampoCadastrado } from "@/dominio/catalogo";
 import { camposDaCriacao, NOMES_DOS_STATUS, type Status } from "@/dominio/eventos";
 import { eCampoDeAula } from "@/dominio/professores";
@@ -11,6 +12,7 @@ import { nomeDoCampoEspecifico } from "@/lib/campos";
 import type { EstadoDoEvento } from "@/lib/eventos/acoes";
 import type { CategoriaComArea } from "@/lib/eventos/consultas";
 import { Repeticao } from "./repeticao";
+import { CapaDoEvento } from "./capa-do-evento";
 
 /**
  * Campos comuns e os específicos da Categoria, para criar e para editar. `iniciais` vai do nome do campo no
@@ -27,6 +29,7 @@ export function FormularioEvento({
   botao,
   repete = false,
   escopos,
+  capaAtual,
 }: {
   acao: (anterior: EstadoDoEvento, dados: FormData) => Promise<EstadoDoEvento>;
   categoria: CategoriaComArea;
@@ -41,6 +44,7 @@ export function FormularioEvento({
   repete?: boolean;
   /** Ao editar uma Ocorrência, os escopos que quem edita pode escolher; "só esta" é o primeiro. */
   escopos?: EscopoDeEdicao[];
+  capaAtual?: string;
 }) {
   const [estado, acao] = useActionState<EstadoDoEvento, FormData>(enviar, {});
   // Depois de um erro, o formulário volta com o que foi digitado.
@@ -54,6 +58,20 @@ export function FormularioEvento({
       {escopos && <EscopoDaEdicao escopos={escopos} valor={valor("escopo")} />}
 
       <Campo rotulo="Título" name="titulo" defaultValue={valor("titulo")} required />
+      {capaAtual && <CapaDoEvento evento={capaAtual} />}
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        {capaAtual ? "Trocar capa do Evento" : "Capa do Evento (opcional)"}
+        <input
+          type="file"
+          name="capa"
+          accept={TIPOS_DE_CAPA.join(",")}
+          className="rounded-lg border border-borda bg-superficie px-3 py-2"
+        />
+        <span className="text-texto-suave">
+          JPG, PNG ou WebP, até 3 MB.
+          {repete ? " Ao criar uma Série, todas as Ocorrências recebem a mesma capa." : escopos ? " A troca se aplica só a esta Ocorrência." : ""}
+        </span>
+      </label>
 
       <fieldset className="grid grid-cols-2 gap-3">
         <legend className="mb-1.5 text-sm text-texto-suave">

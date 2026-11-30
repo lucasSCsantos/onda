@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { EstadoFormulario } from "@/components/formulario";
 import { eChecklist, lerMudancaDoChecklist, mudarChecklist } from "@/dominio/checklist";
 import { podeCriarEvento } from "@/dominio/catalogo";
+import { configuracoes } from "@/lib/configuracoes/consultas";
 import { camposChecklist, lerEdicao, lerEvento, podeEditarEvento, type CategoriaDoEvento, type EntradaDeEvento, type Evento } from "@/dominio/eventos";
 import { editarSerie, escoposDeEdicao, lerSerie, type EntradaDeRegra, type EscopoDeEdicao } from "@/dominio/series";
 import { podeEditarSoAsObservacoes } from "@/dominio/professores";
@@ -13,6 +14,7 @@ import { perfilAtual } from "@/lib/contas/perfil";
 import { registrarFalha } from "@/lib/logs/registrar";
 import { supabaseDoServidor } from "@/lib/supabase/servidor";
 import { colunas, linhaDaAlteracao } from "./colunas";
+import { enviarCapa } from "./capas";
 import { areasDaPessoa, categoria as buscarCategoria, evento as buscarEvento, opcoesDaLideranca, opcoesDeProfessores, serie as buscarSerie } from "./consultas";
 
 /** Em caso de erro, devolve o que foi digitado para o formulário não perder nada. */
@@ -54,6 +56,13 @@ function entradaDaRegra(dados: FormData): EntradaDeRegra {
   };
 }
 
+async function capaDoFormulario(supabase: Supabase, dados: FormData): Promise<{ id?: string; erro?: string }> {
+  const arquivo = dados.get("capa");
+  if (!(arquivo instanceof File) || arquivo.size === 0) return {};
+  const { drive } = await configuracoes(supabase);
+  return enviarCapa(arquivo, drive.ligado ? drive.pastaRaizId : null);
+}
+
 /** Só o Evento: o que o módulo de domínio compara, sem o que a consulta acrescenta. */
 const soOEvento = (e: Evento): Evento => ({
   titulo: e.titulo,
@@ -90,10 +99,23 @@ export async function criarEvento(categoriaId: string, anterior: EstadoDoEvento,
 
   // Com repetição, o Evento do formulário é o modelo de uma Série, criada com todas as Ocorrências de uma vez.
   const emSerie = Boolean(campoTexto(dados, "repeticao"));
-  const { error } = emSerie
-    ? await criarSerie(supabase, categoria.id, lido.evento, dados)
-    : await supabase.from("eventos").insert({ ...colunas(lido.evento), categoria_id: categoria.id });
-  if (error && "erro" in error) return falhou(error.erro);
+  const serie = emSerie ? lerSerie(lido.evento, entradaDaRegra(dados)) : null;
+  if (serie && "erro" in serie) return falhou(serie.erro);
+  const eu = await perfilAtual();
+  if (!eu || !podeCriarEvento(eu, await areasDaPessoa(supabase, eu.id), categoria)) {
+    return falhou("Você não tem Função na Área desta Categoria.");
+  }
+  const capa = await capaDoFormulario(supabase, dados);
+  if (capa.erro) return falhou(capa.erro);
+  const colunasComCapa = (evento: Evento) => ({ ...colunas(evento), capa_drive_id: capa.id });
+  const { error } = serie
+    ? await supabase.rpc("criar_serie", {
+        categoria: categoria.id,
+        regra: serie.regra,
+        primeiro_dia: serie.primeiroDia,
+        ocorrencias: serie.ocorrencias.map(colunasComCapa),
+      })
+    : await supabase.from("eventos").insert({ ...colunasComCapa(lido.evento), categoria_id: categoria.id });
   if (error) registrarFalha(supabase, emSerie ? "serie.criada" : "evento.criado", { tipo: emSerie ? "serie" : "evento", rotulo: lido.evento.titulo }, error);
   if (error?.code === SEM_PERMISSAO) return falhou("Você não tem Função na Área desta Categoria.");
   if (error) return falhou("Não foi possível criar o Evento.");
@@ -103,17 +125,6 @@ export async function criarEvento(categoriaId: string, anterior: EstadoDoEvento,
 }
 
 type Supabase = Awaited<ReturnType<typeof supabaseDoServidor>>;
-
-async function criarSerie(supabase: Supabase, categoria: string, modelo: Evento, dados: FormData) {
-  const serie = lerSerie(modelo, entradaDaRegra(dados));
-  if ("erro" in serie) return { error: serie };
-  return supabase.rpc("criar_serie", {
-    categoria,
-    regra: serie.regra,
-    primeiro_dia: serie.primeiroDia,
-    ocorrencias: serie.ocorrencias.map(colunas),
-  });
-}
 
 export async function editarEvento(id: string, anterior: EstadoDoEvento, dados: FormData): Promise<EstadoDoEvento> {
   const valores = valoresDigitados(dados);
@@ -157,18 +168,25 @@ export async function editarEvento(id: string, anterior: EstadoDoEvento, dados: 
       agora: new Date(),
     });
     if ("erro" in edicao) return falhou(edicao.erro);
+    const capa = await capaDoFormulario(supabase, dados);
+    if (capa.erro) return falhou(capa.erro);
 
     // `editar_serie` grava como `editar_eventos` e registra a operação num log só, com o escopo.
     const { error } = await supabase.rpc("editar_serie", {
       serie: gravado.serieId,
       escopo,
-      alteracoes: edicao.alteracoes.map(linhaDaAlteracao),
+      alteracoes: edicao.alteracoes.map((alteracao) => ({
+        ...linhaDaAlteracao(alteracao),
+        ...(alteracao.id === id && { capa_drive_id: capa.id }),
+      })),
     });
     if (error) registrarFalha(supabase, "serie.editada", { tipo: "serie", id: gravado.serieId, rotulo: gravado.titulo }, error);
     if (error?.code === SEM_PERMISSAO) return falhou("Você não pode alterar todas essas Ocorrências.");
     if (error) return falhou("Não foi possível salvar o Evento.");
   } else {
-    const { data, error } = await supabase.from("eventos").update(colunas(lido.evento)).eq("id", id).select("id");
+    const capa = await capaDoFormulario(supabase, dados);
+    if (capa.erro) return falhou(capa.erro);
+    const { data, error } = await supabase.from("eventos").update({ ...colunas(lido.evento), ...(capa.id && { capa_drive_id: capa.id }) }).eq("id", id).select("id");
     if (error || data?.length === 0) registrarFalha(supabase, "evento.editado", { tipo: "evento", id, rotulo: gravado.titulo }, error ?? SEM_LINHA);
     if (error?.code === SEM_PERMISSAO || data?.length === 0) return falhou("Você não pode fazer esta alteração.");
     if (error) return falhou("Não foi possível salvar o Evento.");

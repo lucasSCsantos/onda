@@ -81,6 +81,29 @@ describe("credenciais da service account", () => {
 });
 
 describe("cliente do Drive", () => {
+  it("envia uma capa com OAuth e reaproveita o arquivo quando já existe", async () => {
+    const drive = criarClienteDoGoogle({
+      credenciais: { clientId: "cliente", clientSecret: "segredo", refreshToken: "renovacao" },
+      urlDaApi: `${base}/drive/v3`,
+      urlDeUpload: `${base}/upload/drive/v3`,
+      urlDoToken: `${base}/token`,
+    });
+    const nome = `${"a".repeat(64)}.webp`;
+    const bytes = new TextEncoder().encode("bytes-da-capa");
+    respostas.criar = () => [200, { id: "CAPA" }];
+    expect(await drive.enviarCapa("PASTA", nome, bytes)).toBe("CAPA");
+
+    expect(new URLSearchParams(pedidos[0].corpo).get("grant_type")).toBe("refresh_token");
+    expect(pedidos[2]).toMatchObject({ metodo: "POST", autorizacao: "Bearer token-1" });
+    expect(pedidos[2].caminho).toContain("uploadType=multipart");
+    expect(pedidos[2].corpo).toContain(JSON.stringify({ name: nome, parents: ["PASTA"] }));
+    expect(pedidos[2].corpo).toContain("bytes-da-capa");
+
+    respostas.buscar = () => [200, { files: [{ id: "CAPA" }] }];
+    expect(await drive.enviarCapa("PASTA", nome, bytes)).toBe("CAPA");
+    expect(pedidos.filter((p) => p.caminho.startsWith("/upload/"))).toHaveLength(1);
+  });
+
   it("entra com um JWT assinado pela service account e usa o token nos pedidos", async () => {
     respostas.buscar = () => [200, { files: [{ id: "ACHADA" }] }];
     expect(await cliente().buscarPasta("EBD", "RAIZ")).toEqual({ id: "ACHADA" });

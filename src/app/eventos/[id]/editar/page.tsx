@@ -62,6 +62,7 @@ export default async function PaginaEditarEvento(props: PageProps<"/eventos/[id]
         <FormularioEvento
           acao={editarEvento.bind(null, evento.id)}
           categoria={evento.categoria}
+          capaAtual={evento.temCapa ? evento.id : undefined}
           lideranca={opcoes}
           professores={professores}
           status={statusDaEdicao(eu, evento, agora)}

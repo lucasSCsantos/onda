@@ -200,6 +200,7 @@ export type EventoCompleto = Evento & {
   pastaEstado: EstadoDaPasta | null;
   /** A pasta do Evento no Drive, quando existe; só serve para o link "Abrir em Arquivos". */
   pastaId: string | null;
+  temCapa: boolean;
   criadoPor: string;
   criadoEm: Date;
   editadoPor: string | null;
@@ -217,6 +218,7 @@ type EventoCompletoDoBanco = Omit<EventoDoBanco, "categorias" | "responsavel"> &
   editada: boolean;
   pasta_estado: EstadoDaPasta | null;
   pasta_id: string | null;
+  capa_drive_id: string | null;
   categorias: CategoriaDoBanco;
   responsavel: PessoaGravada | null;
   /** Nulo para o Professor, que não lê as outras contas. */
@@ -229,7 +231,7 @@ export async function evento(supabase: SupabaseClient, id: string): Promise<Even
   const { data: e } = await supabase
     .from("eventos")
     .select(
-      `id, titulo, numero_da_ocorrencia, inicio, fim, dia_inteiro, local, responsavel_id, status, observacoes, link, campos, criado_em, editado_em, serie_id, editada, pasta_estado, pasta_id,
+      `id, titulo, numero_da_ocorrencia, inicio, fim, dia_inteiro, local, responsavel_id, status, observacoes, link, campos, criado_em, editado_em, serie_id, editada, pasta_estado, pasta_id, capa_drive_id,
       categorias(${SELECAO_DA_CATEGORIA}),
       responsavel:perfis!eventos_responsavel_id_fkey(id, nome, ativo),
       criador:perfis!eventos_criado_por_fkey(nome),
@@ -259,6 +261,7 @@ export async function evento(supabase: SupabaseClient, id: string): Promise<Even
     editada: e.editada,
     pastaEstado: e.pasta_estado,
     pastaId: e.pasta_id,
+    temCapa: Boolean(e.capa_drive_id),
     pessoaResponsavel: e.responsavel,
     criadoPor: e.criador?.nome ?? "",
     criadoEm: new Date(e.criado_em),
