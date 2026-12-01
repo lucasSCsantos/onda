@@ -127,7 +127,6 @@ export default async function PaginaEvento(props: PageProps<"/eventos/[id]">) {
     <>
       <Cabecalho admin={podeGerenciarContas(eu)} lideranca={lideranca} calendario />
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8">
-        {evento.temCapa && <CapaDoEvento evento={evento.id} />}
         <Link href="/" className="text-sm text-texto-suave hover:text-texto">
           ‹ Eventos
         </Link>
@@ -137,6 +136,8 @@ export default async function PaginaEvento(props: PageProps<"/eventos/[id]">) {
           <h1 className={`min-w-0 flex-1 text-2xl font-semibold break-words ${visualDoStatus(status).titulo}`}>{evento.tituloDeExibicao}</h1>
           <SeloDoStatus status={status} />
         </div>
+
+        {evento.temCapa && <CapaDoEvento evento={evento.id} carregarAoAbrir />}
 
         <dl className="grid gap-4 sm:grid-cols-[auto_1fr] sm:gap-x-6">
           <Item rotulo={rotuloDaData(evento.categoria)}>

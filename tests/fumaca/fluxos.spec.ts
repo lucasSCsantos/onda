@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { execSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
+import sharp from "sharp";
 
 /** Testes de fumaça dos fluxos críticos do MVP, no tamanho de tela de um celular. */
 
@@ -67,7 +68,7 @@ test("sem convite, a pessoa fica aguardando aprovação e não vê o Mural", asy
   await expect(page.getByRole("link", { name: "Calendário" })).toHaveCount(0);
 });
 
-test("criar um Evento e vê-lo no calendário no celular", async ({ page }) => {
+test("criar um Evento com capa e abri-lo pelo calendário no celular", async ({ page }) => {
   // O nome começa com "Ab" para ficar entre os primeiros da lista de Responsáveis: o banco local acumula contas dos
   // testes de RLS, e a consulta devolve no máximo mil linhas em ordem alfabética.
   await cadastrar(page, "Abel Fumaça", await novoConvite());
@@ -78,6 +79,12 @@ test("criar um Evento e vê-lo no calendário no celular", async ({ page }) => {
   await page.getByRole("link", { name: /Ensaio de louvor/ }).click();
   await page.getByLabel("Título").fill(titulo);
   await page.getByLabel("Data", { exact: true }).fill(hoje());
+  const imagem = await sharp({ create: { width: 80, height: 45, channels: 3, background: "#354e67" } }).png().toBuffer();
+  await page.getByLabel("Capa do Evento (opcional)").setInputFiles({
+    name: "capa.png",
+    mimeType: "image/png",
+    buffer: imagem,
+  });
   // Quem cria já vem como Responsável.
   await expect(page.getByRole("combobox", { name: /Responsável/ })).toContainText("Abel Fumaça");
   await page.getByRole("button", { name: "Criar Evento" }).click();
@@ -85,7 +92,10 @@ test("criar um Evento e vê-lo no calendário no celular", async ({ page }) => {
 
   await page.getByRole("button", { name: "Abrir menu" }).click();
   await page.getByRole("link", { name: "Calendário" }).click();
-  await expect(page.getByRole("link", { name: new RegExp(titulo) }).first()).toBeVisible();
+  await page.getByRole("link", { name: new RegExp(titulo) }).first().click();
+  const capa = page.getByRole("img", { name: "Capa do Evento" });
+  await expect(capa).toBeVisible();
+  await expect(capa).toHaveJSProperty("naturalWidth", 80);
 
   // No celular não pode haver rolagem lateral.
   const larguraExcedida = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

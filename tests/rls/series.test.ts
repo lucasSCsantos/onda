@@ -71,25 +71,26 @@ describe("criar Série", () => {
     expect(criadas.map((o) => o.numero_da_ocorrencia)).toEqual([1, 2, 3]);
   });
 
-  it("guarda uma capa comum e troca a capa de uma única Ocorrência", async () => {
+  it.each(["capa_comum", "e6fc2dc7-6f75-4501-9ba9-04580224a5a0.webp"])("guarda a capa comum %s e troca a capa de uma única Ocorrência", async (capaComum) => {
     const mariana = await comFuncoes("Mariana", "lider", [MARIANA]);
     const culto = await categoria("Culto");
     const { data } = await mariana.cliente.rpc("criar_serie", {
       categoria: culto.id,
       regra: REGRA,
       primeiro_dia: daqui(24).slice(0, 10),
-      ocorrencias: tresDomingos(mariana.id).map((o) => ({ ...o, capa_drive_id: "capa_comum" })),
+      ocorrencias: tresDomingos(mariana.id).map((o) => ({ ...o, capa_drive_id: capaComum })),
     }).throwOnError();
     const serie = data as string;
     const criadas = await ocorrenciasDa(serie);
-    expect(criadas.map((o) => o.capa_drive_id)).toEqual(["capa_comum", "capa_comum", "capa_comum"]);
+    expect(criadas.map((o) => o.capa_drive_id)).toEqual([capaComum, capaComum, capaComum]);
 
+    const capaIndividual = "a3cea65b-a8c7-47cf-9ec4-a110b1d15827.webp";
     await mariana.cliente.rpc("editar_serie", {
       serie,
       escopo: "esta",
-      alteracoes: [alteracao(criadas[1], { capa_drive_id: "capa_individual" })],
+      alteracoes: [alteracao(criadas[1], { capa_drive_id: capaIndividual })],
     }).throwOnError();
-    expect((await ocorrenciasDa(serie)).map((o) => o.capa_drive_id)).toEqual(["capa_comum", "capa_individual", "capa_comum"]);
+    expect((await ocorrenciasDa(serie)).map((o) => o.capa_drive_id)).toEqual([capaComum, capaIndividual, capaComum]);
   });
 
   it("cria Culto mensal com uma primeira data excepcional e rejeita duas Ocorrências no mês inicial", async () => {
