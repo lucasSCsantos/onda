@@ -221,7 +221,7 @@ export default async function PaginaEvento(props: PageProps<"/eventos/[id]">) {
               Chamada
             </Link>
           )}
-          {podeExcluirEvento(eu) && <BotaoExcluir id={evento.id} />}
+          {podeExcluirEvento(eu) && <BotaoExcluir id={evento.id} emSerie={Boolean(evento.serieId)} />}
         </div>
 
         {veHistorico && (

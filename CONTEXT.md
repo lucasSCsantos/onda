@@ -16,6 +16,8 @@ _Avoid_: Recorrência, evento recorrente
 
 **Ocorrência**:
 Um Evento que nasceu de uma Série e pode ser editado ou cancelado individualmente (inclusive o professor); continua na Série, marcada como editada, e uma edição "toda a série" não a sobrescreve. Ocorrências Realizadas ou Canceladas ficam congeladas diante de edições de série.
+
+Ao excluir "este e os próximos", a data e o horário atuais da Ocorrência escolhida definem o corte. O Admin pode excluir a Ocorrência escolhida e as posteriores em Rascunho, Planejado ou Confirmado que ainda não começaram. Ocorrências com Chamada são preservadas.
 _Avoid_: Instância, repetição
 
 **Categoria**:

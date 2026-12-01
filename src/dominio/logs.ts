@@ -356,6 +356,12 @@ export const ACOES: Record<string, Definicao> = {
     feito: (log) => ["excluiu a série ", eventoDoLog(log), ` e as ${plural(numero(log.detalhes, "ocorrencias"), "Ocorrência", "Ocorrências")} dela`],
     tentativa: "excluir a série",
   },
+  "serie.ocorrencias_excluidas": {
+    nome: "Ocorrências excluídas",
+    visual: "exclusao",
+    feito: (log) => [`excluiu ${plural(numero(log.detalhes, "ocorrencias"), "Ocorrência", "Ocorrências")} a partir de `, eventoDoLog(log)],
+    tentativa: "excluir ocorrências da série",
+  },
 
   // Adolescentes
   "adolescente.cadastrado": { nome: "Adolescente cadastrado", visual: "criacao", feito: (log) => ["cadastrou o Adolescente ", objeto(log)], tentativa: "cadastrar o Adolescente" },

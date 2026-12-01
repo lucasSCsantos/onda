@@ -40,6 +40,10 @@ export default async function Inicio(props: PageProps<"/">) {
   const veEventos = podeVerTodosOsEventos(perfil);
   const agora = new Date();
   const parametros = await props.searchParams;
+  const excluidas = Number(parametros["ocorrencias-excluidas"]);
+  const preservadas = Number(parametros["ocorrencias-preservadas"]);
+  const mostraResultadoDaExclusao = perfil.nivel === "admin" && Number.isSafeInteger(excluidas)
+    && excluidas > 0 && Number.isSafeInteger(preservadas) && preservadas >= 0;
   const filtros = lerFiltros(parametros);
   const soMeus = parametros["so-meus"] === "1";
   const supabase = await supabaseDoServidor();
@@ -73,7 +77,9 @@ export default async function Inicio(props: PageProps<"/">) {
   })() : [];
   const cartoes = [...cartoesDeChamada(candidatas, { eu: perfil.id, agora, janelaDias: janela, feitas }), ...cartoesDosGrupos];
   const alternarSoMeus = new URLSearchParams([
-    ...Object.entries(parametros).flatMap(([chave, valor]) => (chave === "so-meus" ? [] : [valor ?? []].flat().map((v) => [chave, v] as [string, string]))),
+    ...Object.entries(parametros)
+      .filter(([chave]) => !["so-meus", "ocorrencias-excluidas", "ocorrencias-preservadas"].includes(chave))
+      .flatMap(([chave, valor]) => [valor ?? []].flat().map((v) => [chave, v] as [string, string])),
     ...(soMeus ? [] : [["so-meus", "1"] as [string, string]]),
   ]);
 
@@ -87,6 +93,12 @@ export default async function Inicio(props: PageProps<"/">) {
       />
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
         <h1 className="text-2xl font-semibold">Olá{perfil.nome ? `, ${perfil.nome}` : ""}!</h1>
+        {mostraResultadoDaExclusao && (
+          <p role="status" className="mt-2 text-sm text-sucesso">
+            {excluidas === 1 ? "1 ocorrência excluída." : `${excluidas} ocorrências excluídas.`}
+            {preservadas === 1 ? " 1 ocorrência preservada." : preservadas > 1 && ` ${preservadas} ocorrências preservadas.`}
+          </p>
+        )}
         {tela === "aguardando-aprovacao" && (
           <p className="mt-2 text-texto-suave">
             Seu cadastro está aguardando a aprovação de um Admin. Você não precisa fazer nada: assim que houver a

@@ -329,6 +329,48 @@ describe("editar Ocorrências", () => {
 });
 
 describe("encerrar e excluir Série", () => {
+  it("exclui a partir da ocorrência escolhida, incluindo um Confirmado futuro, só para o Admin", async () => {
+    const { mariana, id, ocorrencias } = await umaSerie();
+    const lucas = await comFuncoes("Admin", "admin", []);
+    await mariana.cliente.rpc("editar_eventos", {
+      alteracoes: [alteracao(ocorrencias[2], { status: "confirmado" })],
+    }).throwOnError();
+
+    const args = { alvo: ocorrencias[1].id };
+    const deLider = await mariana.cliente.rpc("excluir_ocorrencias_seguintes", args);
+    expect(deLider.error?.code).toBe("42501");
+    expect(await ocorrenciasDa(id)).toHaveLength(3);
+
+    const doAdmin = await lucas.cliente.rpc("excluir_ocorrencias_seguintes", args).throwOnError();
+    expect(doAdmin.data).toEqual({ excluidas: 2, preservadas: 0 });
+    expect((await ocorrenciasDa(id)).map((o) => o.id)).toEqual([ocorrencias[0].id]);
+  });
+
+  it("usa a data remarcada e preserva um Confirmado passado e uma ocorrência com chamada", async () => {
+    const { id, ocorrencias } = await umaSerie();
+    const lucas = await comFuncoes("Admin", "admin", []);
+    await lucas.cliente.rpc("editar_eventos", {
+      alteracoes: [
+        alteracao(ocorrencias[1], { inicio: daqui(-72) }),
+        alteracao(ocorrencias[2], { inicio: daqui(-48), status: "confirmado" }),
+      ],
+    }).throwOnError();
+    const { data: aluno } = await admin.from("adolescentes")
+      .insert({ nome: "Ana da Série", nascimento: "2011-05-10", genero: "feminino" })
+      .select("id").single().throwOnError();
+    await admin.from("presencas").insert({
+      evento_id: ocorrencias[0].id,
+      adolescente_id: aluno.id,
+      registrado_por: lucas.id,
+    }).throwOnError();
+
+    const { data } = await lucas.cliente.rpc("excluir_ocorrencias_seguintes", {
+      alvo: ocorrencias[1].id,
+    }).throwOnError();
+    expect(data).toEqual({ excluidas: 1, preservadas: 2 });
+    expect((await ocorrenciasDa(id)).map((o) => o.id)).toEqual([ocorrencias[2].id, ocorrencias[0].id]);
+  });
+
   it("encerrar guarda o dia final e cancela as indicadas", async () => {
     const { mariana, id, ocorrencias } = await umaSerie();
 

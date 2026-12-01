@@ -219,8 +219,21 @@ export async function editarObservacoes(id: string, _anterior: EstadoFormulario,
 }
 
 /** Só o Admin exclui (podeExcluirEvento); a política de exclusão confere. */
-export async function excluirEvento(id: string): Promise<EstadoFormulario> {
+export async function excluirEvento(id: string, _anterior: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
   const supabase = await supabaseDoServidor();
+  if (campoTexto(dados, "escopo") === "este_e_os_proximos") {
+    const { data, error } = await supabase.rpc("excluir_ocorrencias_seguintes", { alvo: id });
+    if (error) {
+      registrarFalha(supabase, "serie.ocorrencias_excluidas", { tipo: "evento", id }, error);
+      if (error.code === REFERENCIADO) return { erro: "Uma ocorrência tem chamada. Atualize a página e tente novamente." };
+      return { erro: "Não foi possível excluir as ocorrências." };
+    }
+    if (data.excluidas === 0) return { erro: "Nenhuma ocorrência pode ser excluída a partir deste evento." };
+
+    revalidatePath("/", "layout");
+    redirect(`/?ocorrencias-excluidas=${data.excluidas}&ocorrencias-preservadas=${data.preservadas}`);
+  }
+
   const { data, error } = await supabase.from("eventos").delete().eq("id", id).select("id");
   if (error || data.length === 0) {
     registrarFalha(supabase, "evento.excluido", { tipo: "evento", id }, error ?? SEM_LINHA);
