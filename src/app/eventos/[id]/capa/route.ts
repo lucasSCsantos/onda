@@ -1,5 +1,5 @@
-import { MAXIMO_DA_CAPA } from "@/dominio/capas";
-import { driveDeCapas, PASTA_DE_CAPAS } from "@/lib/eventos/capas";
+import { BUCKET_DAS_CAPAS, MAXIMO_DA_CAPA } from "@/dominio/capas";
+import { driveDeCapas, PASTA_DE_CAPAS } from "@/lib/eventos/capas-legadas";
 import { supabaseDoServidor } from "@/lib/supabase/servidor";
 
 export async function GET(_pedido: Request, contexto: RouteContext<"/eventos/[id]/capa">) {
@@ -9,6 +9,14 @@ export async function GET(_pedido: Request, contexto: RouteContext<"/eventos/[id
   const { data } = await supabase.from("eventos").select("capa_drive_id").eq("id", id).maybeSingle();
   const naoEncontrada = () => new Response(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
   if (!data?.capa_drive_id) return naoEncontrada();
+
+  if (/^[0-9a-f-]{36}\.webp$/.test(data.capa_drive_id)) {
+    const { data: imagem, error } = await supabase.storage.from(BUCKET_DAS_CAPAS).download(data.capa_drive_id);
+    if (error || !imagem || imagem.size > MAXIMO_DA_CAPA) return naoEncontrada();
+    return new Response(await imagem.arrayBuffer(), {
+      headers: { "Content-Type": "image/webp", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+    });
+  }
 
   try {
     const drive = driveDeCapas();

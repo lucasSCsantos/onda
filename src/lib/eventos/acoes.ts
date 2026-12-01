@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import type { EstadoFormulario } from "@/components/formulario";
 import { eChecklist, lerMudancaDoChecklist, mudarChecklist } from "@/dominio/checklist";
 import { podeCriarEvento } from "@/dominio/catalogo";
-import { configuracoes } from "@/lib/configuracoes/consultas";
 import { camposChecklist, lerEdicao, lerEvento, podeEditarEvento, type CategoriaDoEvento, type EntradaDeEvento, type Evento } from "@/dominio/eventos";
 import { editarSerie, escoposDeEdicao, lerSerie, type EntradaDeRegra, type EscopoDeEdicao } from "@/dominio/series";
 import { podeEditarSoAsObservacoes } from "@/dominio/professores";
@@ -59,8 +58,8 @@ function entradaDaRegra(dados: FormData): EntradaDeRegra {
 async function capaDoFormulario(supabase: Supabase, dados: FormData): Promise<{ id?: string; erro?: string }> {
   const arquivo = dados.get("capa");
   if (!(arquivo instanceof File) || arquivo.size === 0) return {};
-  const { drive } = await configuracoes(supabase);
-  return enviarCapa(arquivo, drive.ligado ? drive.pastaRaizId : null);
+  const enviada = await enviarCapa(arquivo);
+  return "erro" in enviada ? enviada : { id: enviada.caminho };
 }
 
 /** Só o Evento: o que o módulo de domínio compara, sem o que a consulta acrescenta. */

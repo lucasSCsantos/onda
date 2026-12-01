@@ -65,16 +65,11 @@ ficam com a service account como dona e só ela as apaga ou move. Com um Drive c
 
 ## Capas dos Eventos
 
-Qualquer Categoria aceita uma capa JPG, PNG ou WebP de até 3 MB. O servidor converte a imagem para WebP e cria a pasta
-**Capas de Eventos** dentro da raiz configurada em **Admin → Configurações**, com o Drive ligado. Ao criar uma Série, todas as
+Qualquer Categoria aceita uma capa JPG, PNG ou WebP de até 3 MB. O servidor converte a imagem para WebP e armazena a capa no Supabase Storage, em bucket privado. Ao criar uma Série, todas as
 Ocorrências usam a mesma imagem no Drive. Ao trocar a capa, só o Evento aberto passa a usar o novo arquivo. As capas são exibidas
 na página do Evento para quem tem permissão de vê-lo.
 
-- Para uma pasta comum do Google Drive, configure `GOOGLE_CAPAS_CLIENT_ID`, `GOOGLE_CAPAS_CLIENT_SECRET` e
-  `GOOGLE_CAPAS_REFRESH_TOKEN` só no servidor. Gere o refresh token com acesso offline e o escopo
-  `https://www.googleapis.com/auth/drive`, usando uma conta que possa editar a pasta raiz.
-- Para uma raiz em um Drive compartilhado do Google Workspace, a conta de serviço já configurada funciona se puder criar arquivos
-  nela. Nesse caso, deixe as variáveis OAuth vazias.
+As capas antigas que ainda usam o Google Drive continuam sendo servidas. Novos uploads usam o Storage.
 
 ## Assinatura de calendário
 
