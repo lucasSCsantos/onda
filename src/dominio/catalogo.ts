@@ -69,7 +69,7 @@ export const CATALOGO_INICIAL = {
       area: "Ensino",
       cor: "#2f6fb5",
       campos: [
-        campo("Tema", "texto_curto", true),
+        campo("Tema", "texto_curto"),
         campo("Professor", "pessoa"),
         campo("Auxiliar", "pessoa"),
         campo("Link do material", "link"),

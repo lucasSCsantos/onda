@@ -85,6 +85,16 @@ describe("campos comuns", () => {
   });
 });
 
+describe("Tema da EBD", () => {
+  it("aceita Tema em branco e guarda o Tema preenchido", () => {
+    const categoria = CATALOGO_INICIAL.categorias.find(({ nome }) => nome === "EBD")!;
+    const ebd = { ...categoria, campos: categoria.campos.map((campo) => ({ ...campo, id: campo.nome })) };
+
+    expect(evento(lerEvento(entrada({ campos: { Tema: "" } }), ebd, LIDERANCA)).campos).toEqual({});
+    expect(evento(lerEvento(entrada({ campos: { Tema: "Davi" } }), ebd, LIDERANCA)).campos).toEqual({ Tema: "Davi" });
+  });
+});
+
 describe("campos específicos da Categoria", () => {
   const ebd = {
     nome: "EBD",

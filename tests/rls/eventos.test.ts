@@ -75,6 +75,20 @@ describe("Responsável", () => {
 });
 
 describe("campos do Evento", () => {
+  it("cria uma EBD sem Tema e permite preencher e limpar o campo", async () => {
+    const lider = await comFuncoes("Líder da EBD", "lider", ["Líder do ensino"]);
+    const ebd = await categoria("EBD");
+    const tema = ebd.campo("Tema");
+    const criada = await criar(lider.cliente, eventoDe(ebd.id, lider.id));
+    expect(criada.error).toBeNull();
+
+    for (const campos of [{ [tema]: "Davi" }, {}]) {
+      const editada = await lider.cliente.from("eventos").update({ campos }).eq("id", criada.data!.id).select("campos").single();
+      expect(editada.error).toBeNull();
+      expect(editada.data?.campos).toEqual(campos);
+    }
+  });
+
   it("o banco recusa Evento sem um campo específico obrigatório ou com opção que não existe", async () => {
     const carol = await comFuncoes("Carol França", "lider", ["Líder de comunicação e mídia"]);
     const postagem = await categoria("Postagem");
