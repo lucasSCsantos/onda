@@ -195,6 +195,7 @@ export type EventoCompleto = Evento & {
   pessoaResponsavel: PessoaGravada | null;
   /** A Série de que o Evento é Ocorrência, e se foi editado individualmente. */
   serieId: string | null;
+  postagemDeLembrete: boolean;
   editada: boolean;
   /** A pasta do Evento no Drive (ADR 0006); nulo quando ele não ganha pasta sozinho. */
   pastaEstado: EstadoDaPasta | null;
@@ -215,6 +216,7 @@ type EventoCompletoDoBanco = Omit<EventoDoBanco, "categorias" | "responsavel"> &
   criado_em: string;
   editado_em: string | null;
   serie_id: string | null;
+  lembrete_dias_antes: number | null;
   editada: boolean;
   pasta_estado: EstadoDaPasta | null;
   pasta_id: string | null;
@@ -231,7 +233,7 @@ export async function evento(supabase: SupabaseClient, id: string): Promise<Even
   const { data: e } = await supabase
     .from("eventos")
     .select(
-      `id, titulo, numero_da_ocorrencia, inicio, fim, dia_inteiro, local, responsavel_id, status, observacoes, link, campos, criado_em, editado_em, serie_id, editada, pasta_estado, pasta_id, capa_drive_id,
+      `id, titulo, numero_da_ocorrencia, inicio, fim, dia_inteiro, local, responsavel_id, status, observacoes, link, campos, criado_em, editado_em, serie_id, lembrete_dias_antes, editada, pasta_estado, pasta_id, capa_drive_id,
       categorias(${SELECAO_DA_CATEGORIA}),
       responsavel:perfis!eventos_responsavel_id_fkey(id, nome, ativo),
       criador:perfis!eventos_criado_por_fkey(nome),
@@ -258,6 +260,7 @@ export async function evento(supabase: SupabaseClient, id: string): Promise<Even
     campos: e.campos,
     categoria: comArea(e.categorias),
     serieId: e.serie_id,
+    postagemDeLembrete: e.lembrete_dias_antes !== null,
     editada: e.editada,
     pastaEstado: e.pasta_estado,
     pastaId: e.pasta_id,

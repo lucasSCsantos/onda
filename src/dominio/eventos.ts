@@ -3,6 +3,7 @@ import type { ItemDoChecklist } from "./checklist";
 import { nativosDe, NOMES_DOS_NATIVOS, type CampoNativo, type NativosDaCategoria } from "./campos-nativos";
 import { podeCriarEvento, type CampoCadastrado, type CampoDaCategoria } from "./catalogo";
 import { dataLocal, horaLocal, meiaNoite, somarDias } from "./fuso";
+import { plataformaOpcional } from "./lembretes";
 import { eCampoDeAula } from "./professores";
 
 /** Os estágios de um Evento. As transições são livres, menos o Realizado manual (podeMarcarRealizado). */
@@ -95,7 +96,7 @@ export function lerEvento(
 }
 
 /** O que a edição precisa saber: o Evento como está gravado, quem edita e quando. */
-export type ContextoDaEdicao = { anterior: Evento; quem: Pessoa; agora: Date };
+export type ContextoDaEdicao = { anterior: Evento; quem: Pessoa; agora: Date; postagemDeLembrete?: boolean };
 
 /**
  * Confere e converte a edição de um Evento, como `lerEvento`, com o que muda numa edição: qualquer Status, com o
@@ -107,10 +108,10 @@ export function lerEdicao(
   entrada: EntradaDeEvento,
   categoria: CategoriaDoEvento,
   lideranca: readonly string[],
-  { anterior, quem, agora }: ContextoDaEdicao,
+  { anterior, quem, agora, postagemDeLembrete = false }: ContextoDaEdicao,
   professores: readonly string[] = [],
 ): { evento: Evento } | { erro: string } {
-  const lido = lerFormulario(entrada, categoria, lideranca, professores, STATUS, anterior);
+  const lido = lerFormulario(entrada, categoria, lideranca, professores, STATUS, anterior, postagemDeLembrete);
   if ("erro" in lido) return lido;
   const evento = lido.evento;
 
@@ -145,6 +146,7 @@ function lerFormulario(
   professores: readonly string[],
   statusAceitos: readonly Status[],
   anterior: Evento | null,
+  postagemDeLembrete = false,
 ): { evento: Evento } | { erro: string } {
   const titulo = entrada.titulo.trim();
   if (!titulo) return { erro: "Dê um título ao Evento." };
@@ -172,7 +174,11 @@ function lerFormulario(
   const faltando = nativoObrigatorioVazio(nativos, { local, observacoes, link, fim: periodo.fim });
   if (faltando) return { erro: `Preencha “${NOMES_DOS_NATIVOS[faltando]}”.` };
 
-  const campos = lerCampos(entrada.campos, categoria, lideranca, professores, anterior?.campos ?? {});
+  const camposDaCategoria = postagemDeLembrete ? {
+    ...categoria,
+    campos: categoria.campos.map((campo) => plataformaOpcional(true, status, campo.nome) ? { ...campo, obrigatorio: false } : campo),
+  } : categoria;
+  const campos = lerCampos(entrada.campos, camposDaCategoria, lideranca, professores, anterior?.campos ?? {});
   if ("erro" in campos) return campos;
 
   return {

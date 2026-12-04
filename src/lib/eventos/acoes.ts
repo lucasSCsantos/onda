@@ -6,6 +6,7 @@ import type { EstadoFormulario } from "@/components/formulario";
 import { eChecklist, lerMudancaDoChecklist, mudarChecklist } from "@/dominio/checklist";
 import { podeCriarEvento } from "@/dominio/catalogo";
 import { camposChecklist, lerEdicao, lerEvento, podeEditarEvento, type CategoriaDoEvento, type EntradaDeEvento, type Evento } from "@/dominio/eventos";
+import { lerLembretes, MAXIMO_DE_LEMBRETES, type CamposDeLembrete } from "@/dominio/lembretes";
 import { editarSerie, escoposDeEdicao, lerSerie, type EntradaDeRegra, type EscopoDeEdicao } from "@/dominio/series";
 import { podeEditarSoAsObservacoes } from "@/dominio/professores";
 import { campoTexto, nomeDoCampoEspecifico } from "@/lib/campos";
@@ -17,7 +18,12 @@ import { enviarCapa } from "./capas";
 import { areasDaPessoa, categoria as buscarCategoria, evento as buscarEvento, opcoesDaLideranca, opcoesDeProfessores, serie as buscarSerie } from "./consultas";
 
 /** Em caso de erro, devolve o que foi digitado para o formulário não perder nada. */
-export type EstadoDoEvento = EstadoFormulario & { valores?: Record<string, string>; tentativa?: number };
+export type EstadoDoEvento = EstadoFormulario & {
+  valores?: Record<string, string>;
+  lembretes?: CamposDeLembrete[];
+  tentativa?: number;
+  criado?: boolean;
+};
 
 const SEM_PERMISSAO = "42501";
 const REFERENCIADO = "23503";
@@ -76,9 +82,16 @@ const soOEvento = (e: Evento): Evento => ({
   campos: e.campos,
 });
 
-export async function criarEvento(categoriaId: string, anterior: EstadoDoEvento, dados: FormData): Promise<EstadoDoEvento> {
+export async function criarEvento(categoriaId: string, eventoId: string, anterior: EstadoDoEvento, dados: FormData): Promise<EstadoDoEvento> {
   const valores = valoresDigitados(dados);
-  const falhou = (erro: string): EstadoDoEvento => ({ erro, valores, tentativa: (anterior.tentativa ?? 0) + 1 });
+  const dias = dados.getAll("lembrete_dias");
+  const horas = dados.getAll("lembrete_hora");
+  const falhou = (erro: string): EstadoDoEvento => ({
+    erro,
+    valores,
+    lembretes: dias.slice(0, MAXIMO_DE_LEMBRETES).map((dia, i) => ({ dias: String(dia), hora: String(horas[i] ?? "") })),
+    tentativa: (anterior.tentativa ?? 0) + 1,
+  });
 
   const supabase = await supabaseDoServidor();
   const [categoria, lideranca, professores] = await Promise.all([
@@ -100,6 +113,8 @@ export async function criarEvento(categoriaId: string, anterior: EstadoDoEvento,
   const emSerie = Boolean(campoTexto(dados, "repeticao"));
   const serie = emSerie ? lerSerie(lido.evento, entradaDaRegra(dados)) : null;
   if (serie && "erro" in serie) return falhou(serie.erro);
+  const lembretes = emSerie ? [] : lerLembretes(dias, horas);
+  if (!lembretes) return falhou("Informe os dias de antecedência e o horário de cada lembrete.");
   const eu = await perfilAtual();
   if (!eu || !podeCriarEvento(eu, await areasDaPessoa(supabase, eu.id), categoria)) {
     return falhou("Você não tem Função na Área desta Categoria.");
@@ -107,19 +122,32 @@ export async function criarEvento(categoriaId: string, anterior: EstadoDoEvento,
   const capa = await capaDoFormulario(supabase, dados);
   if (capa.erro) return falhou(capa.erro);
   const colunasComCapa = (evento: Evento) => ({ ...colunas(evento), capa_drive_id: capa.id });
-  const { error } = serie
+  const { data: pulados, error } = serie
     ? await supabase.rpc("criar_serie", {
         categoria: categoria.id,
         regra: serie.regra,
         primeiro_dia: serie.primeiroDia,
         ocorrencias: serie.ocorrencias.map(colunasComCapa),
       })
-    : await supabase.from("eventos").insert({ ...colunasComCapa(lido.evento), categoria_id: categoria.id });
+    : lembretes.length
+      ? await supabase.rpc("criar_evento_com_lembretes", {
+          evento_id: eventoId,
+          categoria: categoria.id,
+          evento: colunasComCapa(lido.evento),
+          lembretes,
+        })
+      : await supabase.from("eventos").insert({ ...colunasComCapa(lido.evento), categoria_id: categoria.id });
   if (error) registrarFalha(supabase, emSerie ? "serie.criada" : "evento.criado", { tipo: emSerie ? "serie" : "evento", rotulo: lido.evento.titulo }, error);
   if (error?.code === SEM_PERMISSAO) return falhou("Você não tem Função na Área desta Categoria.");
   if (error) return falhou("Não foi possível criar o Evento.");
 
   revalidatePath("/");
+  if (!emSerie && Array.isArray(pulados) && pulados.length) {
+    const horarios = lembretes
+      .filter((_, i) => pulados.includes(i + 1))
+      .map(({ dias, hora }) => `${dias} ${dias === 1 ? "dia" : "dias"} antes às ${hora}`);
+    return { criado: true, aviso: `Evento criado. Lembretes com horários já passados ficaram de fora (${horarios.join(", ")}).` };
+  }
   redirect("/");
 }
 
@@ -145,7 +173,7 @@ export async function editarEvento(id: string, anterior: EstadoDoEvento, dados: 
     entradaDoFormulario(dados, gravado.categoria),
     gravado.categoria,
     lideranca.map((p) => p.valor),
-    { anterior: gravado, quem: eu, agora: new Date() },
+    { anterior: gravado, quem: eu, agora: new Date(), postagemDeLembrete: gravado.postagemDeLembrete },
     professores.map((p) => p.valor),
   );
   if ("erro" in lido) return falhou(lido.erro);

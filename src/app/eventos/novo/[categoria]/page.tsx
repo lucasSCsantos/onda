@@ -41,7 +41,7 @@ export default async function PaginaNovoEventoDaCategoria(props: PageProps<"/eve
         </h1>
         {/* Quem cria é o Responsável sugerido, e o Evento começa Planejado, no dia pedido se veio um e no horário padrão da Categoria. */}
         <FormularioEvento
-          acao={criarEvento.bind(null, categoria.id)}
+          acao={criarEvento.bind(null, categoria.id, crypto.randomUUID())}
           categoria={categoria}
           lideranca={lideranca}
           professores={professores}

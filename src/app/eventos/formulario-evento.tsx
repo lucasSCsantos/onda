@@ -1,12 +1,14 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { BotaoEnviar, Campo, CampoDeData, CampoDeDataEHora, CampoDeHora, CampoDeTextoLongo, GrupoDeRadio, Mensagens, Selecao, type Opcao } from "@/components/formulario";
 import { nativosDe } from "@/dominio/campos-nativos";
 import { TIPOS_DE_CAPA } from "@/dominio/capas";
 import type { CampoCadastrado } from "@/dominio/catalogo";
 import { formatarHora, lerHora, somarDiasA } from "@/dominio/datas-e-horas";
 import { camposDaCriacao, NOMES_DOS_STATUS, type Status } from "@/dominio/eventos";
+import { plataformaOpcional } from "@/dominio/lembretes";
 import { eCampoDeAula } from "@/dominio/professores";
 import { NOMES_DOS_ESCOPOS, type EscopoDeEdicao } from "@/dominio/series";
 import { nomeDoCampoEspecifico } from "@/lib/campos";
@@ -14,6 +16,7 @@ import type { EstadoDoEvento } from "@/lib/eventos/acoes";
 import type { CategoriaComArea } from "@/lib/eventos/consultas";
 import { Repeticao } from "./repeticao";
 import { CapaDoEvento } from "./capa-do-evento";
+import { Lembretes } from "./lembretes";
 
 /**
  * Campos comuns e os específicos da Categoria, para criar e para editar. `iniciais` vai do nome do campo no
@@ -31,6 +34,7 @@ export function FormularioEvento({
   repete = false,
   escopos,
   capaAtual,
+  postagemDeLembrete = false,
 }: {
   acao: (anterior: EstadoDoEvento, dados: FormData) => Promise<EstadoDoEvento>;
   categoria: CategoriaComArea;
@@ -46,13 +50,25 @@ export function FormularioEvento({
   /** Ao editar uma Ocorrência, os escopos que quem edita pode escolher; "só esta" é o primeiro. */
   escopos?: EscopoDeEdicao[];
   capaAtual?: string;
+  postagemDeLembrete?: boolean;
 }) {
   const [estado, acao] = useActionState<EstadoDoEvento, FormData>(enviar, {});
+  const [frequencia, setFrequencia] = useState(iniciais.repeticao ?? "");
+  const [statusSelecionado, setStatusSelecionado] = useState(iniciais.status ?? "");
   // Depois de um erro, o formulário volta com o que foi digitado.
   const valor = (nome: string) => estado.valores?.[nome] ?? iniciais[nome] ?? "";
   // Cada Categoria oculta, mostra ou exige os campos comuns que quiser (ADR 0008).
   const nativos = nativosDe(categoria);
   const exige = (campo: keyof typeof nativos) => nativos[campo] === "obrigatorio";
+
+  if (estado.criado) {
+    return (
+      <div className="flex flex-col gap-3">
+        <Mensagens estado={estado} />
+        <Link href="/calendario" className="self-start text-sm font-medium text-marca underline">Voltar ao calendário</Link>
+      </div>
+    );
+  }
 
   return (
     <form key={estado.tentativa ?? 0} action={acao} className="flex flex-col gap-4">
@@ -96,7 +112,12 @@ export function FormularioEvento({
         )}
       </fieldset>
 
-      {repete && <Repeticao valor={valor} />}
+      {repete && (
+        <>
+          <Repeticao valor={valor} frequencia={frequencia} aoMudar={setFrequencia} />
+          <Lembretes iniciais={estado.lembretes} visivel={!frequencia} />
+        </>
+      )}
 
       {nativos.local !== "oculto" && <Campo rotulo="Local" name="local" defaultValue={valor("local")} required={exige("local")} />}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -111,7 +132,8 @@ export function FormularioEvento({
           rotulo="Status"
           name="status"
           opcoes={status.map((s) => ({ valor: s, texto: NOMES_DOS_STATUS[s] }))}
-          defaultValue={valor("status")}
+          value={statusSelecionado}
+          onChange={setStatusSelecionado}
           required
         />
       </div>
@@ -119,7 +141,7 @@ export function FormularioEvento({
       {camposDaCriacao(categoria).map((c) => (
         <CampoEspecifico
           key={c.id}
-          campo={c}
+          campo={plataformaOpcional(postagemDeLembrete, statusSelecionado, c.nome) ? { ...c, obrigatorio: false } : c}
           pessoas={eCampoDeAula(c) ? [...lideranca, ...professores] : lideranca}
           valor={valor(nomeDoCampoEspecifico(c.id))}
         />

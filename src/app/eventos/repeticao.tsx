@@ -5,8 +5,7 @@ import { Campo, CampoDeData, Radio, Selecao } from "@/components/formulario";
 import { MAXIMO_DE_MESES, MAXIMO_DE_OCORRENCIAS, NOMES_DOS_DIAS, POSICOES_MENSAIS, ROTULOS_DAS_POSICOES } from "@/dominio/series";
 
 /** A repetição de um Evento novo: com ela, o Evento vira uma Série. `valor` devolve o que foi digitado, depois de um erro. */
-export function Repeticao({ valor }: { valor: (nome: string) => string }) {
-  const [frequencia, setFrequencia] = useState(valor("repeticao"));
+export function Repeticao({ valor, frequencia, aoMudar }: { valor: (nome: string) => string; frequencia: string; aoMudar: (frequencia: string) => void }) {
   const [terminoPor, setTerminoPor] = useState(valor("termino_por") || "contagem");
   const mensal = frequencia === "mensal";
   const maximo = mensal ? MAXIMO_DE_MESES + 1 : MAXIMO_DE_OCORRENCIAS;
@@ -18,7 +17,7 @@ export function Repeticao({ valor }: { valor: (nome: string) => string }) {
         rotulo="Repetir"
         name="repeticao"
         value={frequencia}
-        onChange={setFrequencia}
+        onChange={aoMudar}
         opcoes={[
           { valor: "", texto: "Não repete" },
           { valor: "semanal", texto: "Toda semana" },

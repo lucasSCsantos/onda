@@ -52,6 +52,29 @@ async function cadastrar(page: Page, nome: string, convite?: string) {
 
 const hoje = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bahia" }).format(new Date());
 
+test("cria uma Postagem de Lembrete pelo formulário e avisa do horário passado", async ({ page }) => {
+  await cadastrar(page, "Abel Lembretes", await novoConvite());
+  const titulo = `Ensaio com lembrete ${crypto.randomUUID().slice(0, 8)}`;
+  const dia = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bahia" })
+    .format(new Date(Date.now() + 10 * 86_400_000));
+
+  await page.getByRole("link", { name: "Novo Evento" }).click();
+  await page.getByRole("link", { name: /Ensaio de louvor/ }).click();
+  await page.getByLabel("Título").fill(titulo);
+  await page.getByLabel("Data", { exact: true }).fill(dia);
+  await page.getByRole("button", { name: "Adicionar lembrete" }).click();
+  await page.getByLabel("Hora da postagem").fill("18:00");
+  await page.getByRole("button", { name: "Adicionar lembrete" }).click();
+  await page.getByLabel("Dias antes").nth(1).fill("20");
+  await page.getByLabel("Hora da postagem").nth(1).fill("09:00");
+  await page.getByRole("button", { name: "Criar Evento" }).click();
+  await expect(page.getByRole("status")).toContainText("20 dias antes às 09:00");
+
+  const { data: origem } = await admin.from("eventos").select("id").eq("titulo", titulo).single().throwOnError();
+  const { data: postagens } = await admin.from("eventos").select("titulo,status").eq("evento_divulgado_id", origem.id).throwOnError();
+  expect(postagens).toEqual([{ titulo: `Lembrete — ${titulo}`, status: "rascunho" }]);
+});
+
 test("login por convite: a pessoa entra no Mural com a Função do convite", async ({ page }) => {
   await page.goto(`/cadastro?convite=${await novoConvite()}`);
   await expect(page.getByText("Líder do louvor")).toBeVisible();
