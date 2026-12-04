@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { JANELA_PADRAO } from "@/dominio/cartao-de-chamada";
+import { haAniversariantesHoje } from "@/dominio/aniversarios";
 import {
   HORA_DO_RESUMO_PADRAO,
   LEMBRETE_CURTO_PADRAO,
@@ -9,7 +10,7 @@ import {
   type PessoaDoPlano,
 } from "@/dominio/notificacoes";
 import { professoresDaAula } from "@/dominio/professores";
-import { somarDias } from "@/dominio/fuso";
+import { diaDe, horaLocal, somarDias } from "@/dominio/fuso";
 
 // O que está devido com o passar do tempo (lembretes, resumo semanal, Chamada pendente, Eventos sem Responsável): lê o que o
 // planejador precisa, pergunta a ele o que é devido agora (src/dominio/notificacoes.ts) e grava na fila. Quem já recebeu é
@@ -49,7 +50,7 @@ const falhou = (o: string, erro: { code?: string } | null) => new Error(`não fo
 export async function gerarNotificacoes(db: SupabaseClient, agora = new Date()): Promise<number> {
   const [config, perfis, preferencias, linhas] = await Promise.all([
     db.from("configuracoes").select("janela_da_chamada_dias, lembrete_longo_horas, lembrete_curto_horas, hora_do_resumo_semanal").maybeSingle(),
-    lerTudo((de, ate) => db.from("perfis").select("id, nivel, ativo").in("nivel", ["admin", "lider", "professor"]).order("id").range(de, ate), "ler as pessoas"),
+    lerTudo((de, ate) => db.from("perfis").select("id, nivel, ativo, data_nascimento").in("nivel", ["admin", "lider", "professor"]).order("id").range(de, ate), "ler as pessoas"),
     lerTudo((de, ate) => db.from("preferencias_de_notificacao").select("pessoa_id, tipos_desligados").order("pessoa_id").range(de, ate), "ler as preferências"),
     // De oito dias atrás (a Chamada pendente) a oito dias à frente (o resumo da semana seguinte).
     lerTudo(
@@ -68,6 +69,20 @@ export async function gerarNotificacoes(db: SupabaseClient, agora = new Date()):
     ),
   ]);
   if (config.error) throw falhou("ler as configurações", config.error);
+
+  // A leitura dos nascimentos de Adolescentes só acontece a partir das 8h locais e permanece no servidor.
+  let haAniversariantes = false;
+  if (horaLocal(agora) >= "08:00") {
+    const { data: adolescentes, error } = await db.from("adolescentes").select("nascimento, ativo").eq("ativo", true);
+    if (error) throw falhou("ler os aniversários", error);
+    haAniversariantes = haAniversariantesHoje(
+      adolescentes ?? [],
+      perfis
+        .filter((p) => ["admin", "lider"].includes(p.nivel as string))
+        .map((p) => ({ nascimento: p.data_nascimento as string | null, ativo: p.ativo as boolean })),
+      diaDe(agora),
+    );
+  }
 
   const desligados = new Map(preferencias.map((p) => [p.pessoa_id as string, p.tipos_desligados as string[]]));
   const pessoas: PessoaDoPlano[] = perfis.map((p) => ({
@@ -114,6 +129,7 @@ export async function gerarNotificacoes(db: SupabaseClient, agora = new Date()):
       curtoHoras: (config.data?.lembrete_curto_horas as number | undefined) ?? LEMBRETE_CURTO_PADRAO,
     },
     horaDoResumo: (config.data?.hora_do_resumo_semanal as number | undefined) ?? HORA_DO_RESUMO_PADRAO,
+    haAniversariantes,
   });
   const grupos = await db.rpc("gerar_lembretes_de_pequenos_grupos", { instante: agora.toISOString() }).throwOnError();
   const lembretesDosGrupos = typeof grupos.data === "number" ? grupos.data : 0;

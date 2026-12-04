@@ -19,11 +19,12 @@ export const TIPOS_DE_NOTIFICACAO = [
   "resumo_semanal",
   "chamada_pendente",
   "sem_responsavel",
+  "aniversarios",
 ] as const;
 export type TipoDeNotificacao = (typeof TIPOS_DE_NOTIFICACAO)[number];
 
 /** Os tipos que falam de um Evento só (o texto sai dele); o resumo semanal reúne vários e traz o texto pronto. */
-export type TipoDeEvento = Exclude<TipoDeNotificacao, "resumo_semanal">;
+export type TipoDeEvento = Exclude<TipoDeNotificacao, "resumo_semanal" | "aniversarios">;
 
 export const NOMES_DOS_TIPOS: Record<TipoDeNotificacao, string> = {
   designacao_responsavel: "Quando me definirem como Responsável por um Evento",
@@ -35,6 +36,7 @@ export const NOMES_DOS_TIPOS: Record<TipoDeNotificacao, string> = {
   resumo_semanal: "Resumo da semana, no domingo à noite",
   chamada_pendente: "Quando a aula passar e a Chamada estiver pendente",
   sem_responsavel: "Eventos dos próximos 7 dias sem Responsável",
+  aniversarios: "Quando houver aniversariantes no dia",
 };
 
 /** Os mesmos tipos em poucas palavras, para a fila da administração. */
@@ -48,6 +50,7 @@ export const NOMES_CURTOS_DOS_TIPOS: Record<TipoDeNotificacao, string> = {
   resumo_semanal: "Resumo da semana",
   chamada_pendente: "Chamada pendente",
   sem_responsavel: "Evento sem Responsável",
+  aniversarios: "Aniversários do dia",
 };
 
 export const eTipoDeNotificacao = (valor: unknown): valor is TipoDeNotificacao =>
@@ -56,7 +59,8 @@ export const eTipoDeNotificacao = (valor: unknown): valor is TipoDeNotificacao =
 /** O nome curto de um tipo vindo do banco; um tipo que este código não conhece aparece como está. */
 export const nomeCurtoDoTipo = (tipo: string) => (eTipoDeNotificacao(tipo) ? NOMES_CURTOS_DOS_TIPOS[tipo] : tipo);
 
-export const eTipoDeEvento = (valor: unknown): valor is TipoDeEvento => eTipoDeNotificacao(valor) && valor !== "resumo_semanal";
+export const eTipoDeEvento = (valor: unknown): valor is TipoDeEvento =>
+  eTipoDeNotificacao(valor) && valor !== "resumo_semanal" && valor !== "aniversarios";
 
 /**
  * Quem pode receber cada tipo, pelo nível de acesso: a Liderança e o Professor (só sobre as próprias aulas); o resumo
@@ -72,6 +76,7 @@ const NIVEIS_DOS_TIPOS: Record<TipoDeNotificacao, readonly string[]> = {
   resumo_semanal: ["admin", "lider"],
   chamada_pendente: ["admin", "lider", "professor"],
   sem_responsavel: ["admin"],
+  aniversarios: ["admin", "lider"],
 };
 
 /** Uma pessoa deste nível de acesso pode receber este tipo? O gatilho `notificar_mudancas` do banco usa as mesmas listas. */
@@ -192,6 +197,16 @@ export function conteudoDoResumo(eventos: readonly EventoDaNotificacao[], janela
     texto: `${ordenados.length} ${ordenados.length === 1 ? "Evento" : "Eventos"}: ${primeiros.join("; ")}${resto > 0 ? ` e mais ${resto}` : ""}`,
     tag: `resumo_semanal:${janela}`,
     url: "/",
+  });
+}
+
+/** Aviso genérico: nenhum nome ou dado pessoal vai para a central ou para o push. */
+export function conteudoDeAniversarios(dia: string): ConteudoDaNotificacao {
+  return montarConteudo({
+    titulo: "Aniversários hoje",
+    texto: "Há aniversariantes hoje. Abra o calendário para ver a lista.",
+    tag: `aniversarios:${dia}`,
+    url: `/calendario?visao=lista&dia=${dia}`,
   });
 }
 
@@ -433,6 +448,7 @@ export function notificacoesDevidas({
   janelaDaChamadaDias,
   lembretes = { longoHoras: LEMBRETE_LONGO_PADRAO, curtoHoras: LEMBRETE_CURTO_PADRAO },
   horaDoResumo = HORA_DO_RESUMO_PADRAO,
+  haAniversariantes = false,
 }: {
   agora: Date;
   eventos: readonly EventoDoPlano[];
@@ -440,6 +456,7 @@ export function notificacoesDevidas({
   janelaDaChamadaDias: number;
   lembretes?: LembretesConfigurados;
   horaDoResumo?: number;
+  haAniversariantes?: boolean;
 }): NotificacaoDevida[] {
   const porId = new Map(pessoas.map((p) => [p.id, p]));
   const devidas: NotificacaoDevida[] = [];
@@ -459,6 +476,18 @@ export function notificacoesDevidas({
   };
 
   const admins = pessoas.filter((p) => p.nivel === "admin");
+
+  // Uma única entrada agregada por destinatário e dia, a partir das 8h locais.
+  const diaAtual = diaDe(agora);
+  const [horaAtual] = horaLocal(agora).split(":").map(Number);
+  if (haAniversariantes && horaAtual >= 8) {
+    const { ano, mes, dia } = dataLocal(agora);
+    const amanha = somarDias(meiaNoite(ano, mes, dia), 1);
+    const validade = amanha;
+    for (const pessoa of pessoas) {
+      avisar("aniversarios", pessoa.id, null, diaAtual, validade, conteudoDeAniversarios(diaAtual));
+    }
+  }
 
   for (const e of eventos) {
     const falta = e.inicio.getTime() - agoraMs;
