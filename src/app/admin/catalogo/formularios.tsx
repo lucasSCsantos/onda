@@ -88,7 +88,7 @@ export function FormularioCampo({
         <Selecao rotulo="Tipo" name="tipo" opcoes={tipos} defaultValue={campo?.tipo ?? "texto_curto"} required />
       </div>
       <CampoDeTextoLongo
-        rotulo="Opções (só para escolha de uma opção; uma por linha)"
+        rotulo="Opções dos campos de escolha (uma por linha)"
         name="opcoes"
         rows={3}
         defaultValue={campo?.opcoes.join("\n")}

@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { BotaoEnviar, Campo, CampoDeData, CampoDeDataEHora, CampoDeHora, CampoDeTextoLongo, GrupoDeRadio, Mensagens, Selecao, type Opcao } from "@/components/formulario";
+import { BotaoEnviar, CaixaDeMarcar, Campo, CampoDeData, CampoDeDataEHora, CampoDeHora, CampoDeTextoLongo, GrupoDeRadio, Mensagens, Selecao, type Opcao } from "@/components/formulario";
 import { nativosDe } from "@/dominio/campos-nativos";
 import { TIPOS_DE_CAPA } from "@/dominio/capas";
 import type { CampoCadastrado } from "@/dominio/catalogo";
@@ -239,6 +239,18 @@ function CampoEspecifico({
       return <CampoDeData rotulo={rotulo} {...comum} />;
     case "data_hora":
       return <CampoDeDataEHora rotulo={rotulo} {...comum} />;
+    case "escolha_multipla": {
+      const marcadas = new Set(valor.split("\n"));
+      return (
+        <fieldset>
+          <legend className="text-sm font-medium">{rotulo}</legend>
+          <input type="hidden" name={comum.name} value="" />
+          {campo.opcoes.map((opcao) => (
+            <CaixaDeMarcar key={opcao} name={comum.name} value={opcao} rotulo={opcao} defaultChecked={marcadas.has(opcao)} />
+          ))}
+        </fieldset>
+      );
+    }
     case "escolha":
       return (
         <Selecao rotulo={rotulo} opcoes={campo.opcoes.map((o) => ({ valor: o, texto: o }))} vazia="Escolha" {...comum} />

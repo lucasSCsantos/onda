@@ -10,6 +10,7 @@ import {
   erroNaFuncao,
   erroNasFuncoes,
   erroNoCampo,
+  temOpcoes,
   type CampoDaCategoria,
   type TipoDeCampo,
 } from "@/dominio/catalogo";
@@ -98,7 +99,7 @@ export async function salvarCampo(
   _: EstadoFormulario,
   dados: FormData,
 ): Promise<EstadoFormulario> {
-  // O tipo chega como texto; erroNoCampo confere se é um dos dez.
+  // O tipo chega como texto; erroNoCampo confere se é reconhecido.
   const tipo = campoTexto(dados, "tipo") as TipoDeCampo;
   const campo: CampoDaCategoria = {
     nome: campoTexto(dados, "nome"),
@@ -106,7 +107,7 @@ export async function salvarCampo(
     obrigatorio: dados.get("obrigatorio") === "on",
     // As opções só existem na escolha; nos outros tipos o que estiver no campo é ignorado.
     opcoes:
-      tipo === "escolha"
+      temOpcoes(tipo)
         ? campoTexto(dados, "opcoes")
             .split(/\r?\n/)
             .map((o) => o.trim())

@@ -29,17 +29,18 @@ const diaPorExtenso = (dia: string) =>
  */
 function ChipDoEvento({ evento, comHora, grande, cartao }: { evento: EventoListado; comHora: boolean; grande?: boolean; cartao?: boolean }) {
   const visual = visualDoStatus(evento.status);
+  const plataformas = evento.plataformas ? ` · ${evento.plataformas}` : "";
   const horaDoEvento = !evento.diaInteiro && (comHora || grande);
   return (
     <li
-      title={`${evento.titulo} · ${evento.categoria.nome} · ${NOMES_DOS_STATUS[evento.status]}`}
+      title={`${evento.titulo}${plataformas} · ${evento.categoria.nome} · ${NOMES_DOS_STATUS[evento.status]}`}
       className={`relative rounded-md border border-l-4 bg-superficie leading-snug transition-colors hover:border-marca active:bg-borda ${cartao ? "min-h-11 px-2.5 py-2 text-base md:px-1.5 md:py-1 md:text-sm" : "px-1.5 py-1"} ${grande ? (cartao ? "" : "text-sm") : "text-xs"} ${visual.borda}`}
       style={{ borderLeftColor: evento.categoria.cor, borderLeftStyle: "solid" }}
     >
       <Link href={`/eventos/${evento.id}`} className={`block after:absolute after:-inset-1 ${comHora ? "break-words" : "truncate"} ${visual.titulo}`}>
         {visual.marca && <span className="text-aviso">{visual.marca} </span>}
         {horaDoEvento && <span className="font-semibold text-texto-suave">{hora(evento.inicio)} </span>}
-        {evento.titulo}
+        {evento.titulo}{plataformas}
         <span className="sr-only">
           , {evento.categoria.nome}, {NOMES_DOS_STATUS[evento.status]}
         </span>

@@ -11,6 +11,7 @@ import {
   podeCriarAlgumEvento,
   podeCriarEvento,
   temFuncoes,
+  temOpcoes,
   TIPOS_DE_CAMPO,
   type TipoDeCampo,
 } from "./catalogo";
@@ -108,9 +109,9 @@ describe("quem pode criar Evento de qual Categoria", () => {
 describe("erroNoCampo", () => {
   const campo = (nome: string, tipo: TipoDeCampo, opcoes: string[] = []) => ({ nome, tipo, obrigatorio: false, opcoes });
 
-  it("os dez tipos existem na configuração", () => {
-    expect(TIPOS_DE_CAMPO).toHaveLength(10);
-    for (const tipo of TIPOS_DE_CAMPO.filter((t) => t !== "escolha")) {
+  it("os tipos existem na configuração", () => {
+    expect(TIPOS_DE_CAMPO).toHaveLength(11);
+    for (const tipo of TIPOS_DE_CAMPO.filter((t) => !temOpcoes(t))) {
       expect(erroNoCampo(campo("Qualquer", tipo))).toBeNull();
     }
   });
@@ -130,7 +131,7 @@ describe("erroNoCampo", () => {
     expect(erroNoCampo(campo("Tema", "texto_curto", ["A"]))).toBe("Só o tipo escolha tem opções.");
   });
 
-  it("o tipo precisa ser um dos dez", () => {
+  it("o tipo precisa ser do catálogo", () => {
     expect(erroNoCampo(campo("Tema", "anexo" as TipoDeCampo))).toBe("Escolha um tipo de campo.");
   });
 });

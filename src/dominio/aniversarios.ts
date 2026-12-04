@@ -51,6 +51,18 @@ export function pessoasDoAniversario(
   return pessoas;
 }
 
+/** Há ao menos uma pessoa ativa que faz aniversário hoje, usando o dia civil do Mural. */
+export function haAniversariantesHoje(
+  adolescentes: { nascimento: string; ativo: boolean }[],
+  lideres: { nascimento: string | null; ativo: boolean }[],
+  hoje: string,
+): boolean {
+  const ano = Number(hoje.slice(0, 4));
+  return [...adolescentes, ...lideres].some(
+    (pessoa) => pessoa.ativo && pessoa.nascimento !== null && diaDoAniversario(pessoa.nascimento, ano) === hoje,
+  );
+}
+
 /** Só a Liderança ativa vê aniversários: Professor, Pendente e desativado não veem nenhum. */
 export const podeVerAniversarios = (quem: Pessoa): boolean => podeVerTodosOsEventos(quem);
 

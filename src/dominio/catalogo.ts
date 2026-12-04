@@ -3,7 +3,7 @@ import type { NivelDeAcesso, Pessoa } from "./acesso";
 /** A Área Geral é a liderança geral do ministério: quem tem Função nela cria todas as Categorias. */
 export const AREA_GERAL = "Geral";
 
-/** Os dez tipos fixos de campo específico de uma Categoria (ADR 0002). */
+/** Os tipos fixos de campo específico de uma Categoria (ADR 0002). */
 export const TIPOS_DE_CAMPO = [
   "texto_curto",
   "texto_longo",
@@ -12,6 +12,7 @@ export const TIPOS_DE_CAMPO = [
   "data",
   "data_hora",
   "escolha",
+  "escolha_multipla",
   "lista",
   "pessoa",
   "checklist",
@@ -27,18 +28,21 @@ export const NOMES_DOS_TIPOS: Record<TipoDeCampo, string> = {
   data: "Data",
   data_hora: "Data e hora",
   escolha: "Escolha de uma opção",
+  escolha_multipla: "Escolha de várias opções",
   lista: "Lista de itens",
   pessoa: "Pessoa",
   checklist: "Checklist",
 };
 
-/** Um campo específico de uma Categoria. `opcoes` só vale para o tipo escolha. */
+/** Um campo específico de uma Categoria. `opcoes` só vale para os tipos de escolha. */
 export type CampoDaCategoria = { nome: string; tipo: TipoDeCampo; obrigatorio: boolean; opcoes: string[] };
 
 /** Um campo específico já gravado, com o id que identifica o valor dele num Evento. */
 export type CampoCadastrado = CampoDaCategoria & { id: string };
 
 export type Categoria = { nome: string; area: string; cor: string; campos: CampoDaCategoria[] };
+
+export const temOpcoes = (tipo: TipoDeCampo) => tipo === "escolha" || tipo === "escolha_multipla";
 
 const campo = (nome: string, tipo: TipoDeCampo, obrigatorio = false, opcoes: string[] = []): CampoDaCategoria => ({
   nome,
@@ -69,7 +73,7 @@ export const CATALOGO_INICIAL = {
       area: "Ensino",
       cor: "#2f6fb5",
       campos: [
-        campo("Tema", "texto_curto", true),
+        campo("Tema", "texto_curto"),
         campo("Professor", "pessoa"),
         campo("Auxiliar", "pessoa"),
         campo("Link do material", "link"),
@@ -107,7 +111,7 @@ export const CATALOGO_INICIAL = {
       area: "Comunicação",
       cor: "#e07a3f",
       campos: [
-        campo("Plataforma", "escolha", true, ["Instagram", "WhatsApp", "YouTube", "Outra"]),
+        campo("Plataforma", "escolha_multipla", true, ["Instagram", "WhatsApp", "YouTube", "Outra"]),
         campo("Link da arte ou do post", "link"),
       ],
     },
@@ -153,7 +157,7 @@ const normalizado = (texto: string) => texto.trim().toLocaleLowerCase("pt-BR");
 export function erroNoCampo(campo: CampoDaCategoria): string | null {
   if (!campo.nome.trim()) return "Dê um nome ao campo.";
   if (!TIPOS_DE_CAMPO.includes(campo.tipo)) return "Escolha um tipo de campo.";
-  if (campo.tipo !== "escolha") return campo.opcoes.length > 0 ? "Só o tipo escolha tem opções." : null;
+  if (!temOpcoes(campo.tipo)) return campo.opcoes.length > 0 ? "Só o tipo escolha tem opções." : null;
   if (campo.opcoes.length === 0) return "Uma escolha precisa de pelo menos uma opção.";
   if (campo.opcoes.some((opcao) => !opcao.trim())) return "Preencha todas as opções.";
   if (new Set(campo.opcoes.map(normalizado)).size !== campo.opcoes.length) return "As opções não podem se repetir.";

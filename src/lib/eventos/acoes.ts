@@ -30,8 +30,12 @@ const REFERENCIADO = "23503";
 /** Uma edição que a política por linha barrou não dá erro: só não altera nada. Para o log, é falta de permissão. */
 const SEM_LINHA = { code: SEM_PERMISSAO, message: "nenhuma linha alterada" };
 
+const textoDoCampoEspecifico = (dados: FormData, nome: string) =>
+  dados.getAll(nome).filter((valor): valor is string => typeof valor === "string" && valor !== "").join("\n");
+
 const valoresDigitados = (dados: FormData) =>
-  Object.fromEntries([...dados.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
+  Object.fromEntries([...dados.entries()].filter(([, v]) => typeof v === "string")
+    .map(([nome, valor]) => [nome, nome.startsWith(nomeDoCampoEspecifico("")) ? textoDoCampoEspecifico(dados, nome) : valor])) as Record<string, string>;
 
 function entradaDoFormulario(dados: FormData, categoria: CategoriaDoEvento): EntradaDeEvento {
   return {
@@ -45,7 +49,9 @@ function entradaDoFormulario(dados: FormData, categoria: CategoriaDoEvento): Ent
     status: campoTexto(dados, "status"),
     observacoes: campoTexto(dados, "observacoes"),
     link: campoTexto(dados, "link"),
-    campos: Object.fromEntries(categoria.campos.map((c) => [c.id, campoTexto(dados, nomeDoCampoEspecifico(c.id))])),
+    campos: Object.fromEntries(categoria.campos.map((c) => [c.id, c.tipo === "escolha_multipla"
+      ? textoDoCampoEspecifico(dados, nomeDoCampoEspecifico(c.id))
+      : campoTexto(dados, nomeDoCampoEspecifico(c.id))])),
   };
 }
 

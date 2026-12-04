@@ -106,6 +106,8 @@ export default async function PaginaEvento(props: PageProps<"/eventos/[id]">) {
         return new Date(`${texto}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC" });
       case "data_hora":
         return texto.replace(/^(\d{4})-(\d{2})-(\d{2})T/, "$3/$2/$1, ");
+      case "escolha_multipla":
+        return texto.split("\n").join(", ");
       case "lista":
         return (
           <ul className="list-disc pl-5">

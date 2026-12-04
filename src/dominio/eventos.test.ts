@@ -85,6 +85,16 @@ describe("campos comuns", () => {
   });
 });
 
+describe("Tema da EBD", () => {
+  it("aceita Tema em branco e guarda o Tema preenchido", () => {
+    const categoria = CATALOGO_INICIAL.categorias.find(({ nome }) => nome === "EBD")!;
+    const ebd = { ...categoria, campos: categoria.campos.map((campo) => ({ ...campo, id: campo.nome })) };
+
+    expect(evento(lerEvento(entrada({ campos: { Tema: "" } }), ebd, LIDERANCA)).campos).toEqual({});
+    expect(evento(lerEvento(entrada({ campos: { Tema: "Davi" } }), ebd, LIDERANCA)).campos).toEqual({ Tema: "Davi" });
+  });
+});
+
 describe("campos específicos da Categoria", () => {
   const ebd = {
     nome: "EBD",
@@ -146,6 +156,16 @@ describe("campos específicos da Categoria", () => {
     });
     expect(erro(comCampos({ prazo: "2026-13-01" }, categoria))).toBe("“prazo” precisa ser uma data.");
     expect(erro(comCampos({ encontro: "2026-11-02" }, categoria))).toBe("“encontro” precisa ser uma data e hora.");
+  });
+
+  it("uma Postagem exige plataformas válidas e guarda todas as selecionadas", () => {
+    const categoria = CATALOGO_INICIAL.categorias.find(({ nome }) => nome === "Postagem")!;
+    const postagem = { ...categoria, campos: categoria.campos.map((campo) => ({ ...campo, id: campo.nome })) };
+    const ler = (Plataforma: string) => lerEvento(entrada({ campos: { Plataforma } }), postagem, LIDERANCA);
+
+    expect(evento(ler("Instagram\nYouTube")).campos.Plataforma).toEqual(["Instagram", "YouTube"]);
+    expect(erro(ler(""))).toBe("Preencha “Plataforma”.");
+    expect(erro(ler("Instagram\nTikTok"))).toBe("Escolha apenas opções de “Plataforma”.");
   });
 
   it("escolha aceita só uma das opções", () => {

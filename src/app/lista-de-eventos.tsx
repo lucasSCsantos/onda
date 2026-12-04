@@ -96,6 +96,7 @@ export function CartaoDeEvento({
           <span className="font-semibold text-texto">{quando(evento)}</span> ·{" "}
           <CalendarDays aria-hidden style={{ color: evento.categoria.cor }} className="inline size-4 align-text-bottom" /> {evento.categoria.nome}
           {evento.local && ` · ${evento.local}`}
+          {evento.plataformas && ` · ${evento.plataformas}`}
         </p>
         {mostraResponsavel && (
           <p className="text-sm text-texto-suave">{evento.responsavel ? `Responsável: ${evento.responsavel}` : "Sem Responsável"}</p>

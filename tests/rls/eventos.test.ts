@@ -75,6 +75,20 @@ describe("Responsável", () => {
 });
 
 describe("campos do Evento", () => {
+  it("cria uma EBD sem Tema e permite preencher e limpar o campo", async () => {
+    const lider = await comFuncoes("Líder da EBD", "lider", ["Líder do ensino"]);
+    const ebd = await categoria("EBD");
+    const tema = ebd.campo("Tema");
+    const criada = await criar(lider.cliente, eventoDe(ebd.id, lider.id));
+    expect(criada.error).toBeNull();
+
+    for (const campos of [{ [tema]: "Davi" }, {}]) {
+      const editada = await lider.cliente.from("eventos").update({ campos }).eq("id", criada.data!.id).select("campos").single();
+      expect(editada.error).toBeNull();
+      expect(editada.data?.campos).toEqual(campos);
+    }
+  });
+
   it("o banco recusa Evento sem um campo específico obrigatório ou com opção que não existe", async () => {
     const carol = await comFuncoes("Carol França", "lider", ["Líder de comunicação e mídia"]);
     const postagem = await categoria("Postagem");
@@ -84,6 +98,25 @@ describe("campos do Evento", () => {
     expect((await criar(carol.cliente, eventoDe(postagem.id, carol.id, { campos: { [plataforma]: "  " } }))).error).not.toBeNull();
     expect((await criar(carol.cliente, eventoDe(postagem.id, carol.id, { campos: { [plataforma]: "TikTok" } }))).error).not.toBeNull();
     expect((await criar(carol.cliente, eventoDe(postagem.id, carol.id, { campos: { [plataforma]: "Instagram" } }))).error).toBeNull();
+  });
+
+  it("guarda várias plataformas da mesma Postagem e recusa arrays inválidos", async () => {
+    const carol = await comFuncoes("Carol França", "lider", ["Líder de comunicação e mídia"]);
+    const postagem = await categoria("Postagem");
+    const plataforma = postagem.campo("Plataforma");
+    const criarPostagem = (opcoes: unknown[]) =>
+      criar(carol.cliente, eventoDe(postagem.id, carol.id, { campos: { [plataforma]: opcoes } }));
+
+    const opcoes = ["Instagram", "YouTube"];
+    const criada = await criarPostagem(opcoes);
+    expect(criada.error).toBeNull();
+    const gravada = await carol.cliente.from("eventos").select("campos").eq("id", criada.data!.id).single();
+    expect(gravada.error).toBeNull();
+    expect(gravada.data?.campos).toEqual({ [plataforma]: opcoes });
+
+    for (const invalidas of [[], ["TikTok"], ["Instagram", 42], ["Instagram", "Instagram"]]) {
+      expect((await criarPostagem(invalidas)).error).not.toBeNull();
+    }
   });
 
   it("o banco recusa campos que não são da Categoria", async () => {
