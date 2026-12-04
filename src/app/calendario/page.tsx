@@ -21,6 +21,8 @@ import { AniversarioNoDia } from "@/components/aniversarios";
 import { CartaoDeEvento, ListaDeEventos } from "../lista-de-eventos";
 import { GradeDaSemana, GradeDoMes } from "./grade";
 import { PainelDoDia } from "./painel-do-dia";
+import { ExportarCalendario } from "./exportar";
+import { linhasDoCalendario } from "./dados-da-exportacao";
 
 export const metadata: Metadata = { title: "Calendário" };
 
@@ -99,6 +101,9 @@ export default async function PaginaCalendario(props: PageProps<"/calendario">) 
   const podeCriar = podeCriarAlgumEvento(eu, areas, doCatalogo);
   const abrir = (diaAberto: string) => endereco(filtros, visao, diaDaUrl, diaAberto);
   const aniversarios = (v: Visao) => aniversariosPorDia(quemFazAnos, periodos[v].semanas.flat().map((d) => d.dia));
+  const diasDaExportacao = periodos[navegacao].semanas.flat().filter((d) => d.doPeriodo).map((d) => d.dia);
+  const eventosDaExportacao = navegacao === "semana" ? daSemana : navegacao === "mes" ? doMes : daLista;
+  const periodo = tituloDoPeriodo(navegacao, dia, diasDaExportacao);
 
   return (
     <>
@@ -106,14 +111,21 @@ export default async function PaginaCalendario(props: PageProps<"/calendario">) 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-2xl font-semibold first-letter:uppercase">
-            {tituloDoPeriodo(navegacao, dia, periodos[navegacao].semanas[0].map((d) => d.dia))}
+            {periodo}
           </h1>
-          {lideranca && (
-            <Link href="/eventos/novo" className="botao-primario">
-              <Plus aria-hidden className="size-5" />
-              Novo Evento
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportarCalendario
+              periodo={periodo}
+              arquivo={`onda-calendario-${navegacao === "semana" ? diasDaExportacao[0] : dia.slice(0, 7)}`}
+              linhas={linhasDoCalendario(diasDaExportacao, eventosDaExportacao, aniversarios(navegacao))}
+            />
+            {lideranca && (
+              <Link href="/eventos/novo" className="botao-primario">
+                <Plus aria-hidden className="size-5" />
+                Novo Evento
+              </Link>
+            )}
+          </div>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
