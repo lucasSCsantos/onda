@@ -115,7 +115,7 @@ export function FormularioEvento({
       {repete && (
         <>
           <Repeticao valor={valor} frequencia={frequencia} aoMudar={setFrequencia} />
-          <Lembretes iniciais={estado.lembretes} visivel={!frequencia} />
+          <Lembretes iniciais={estado.lembretes} />
         </>
       )}
 

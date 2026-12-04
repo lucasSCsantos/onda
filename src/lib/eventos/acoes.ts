@@ -114,7 +114,7 @@ export async function criarEvento(categoriaId: string, eventoId: string, anterio
   const emSerie = Boolean(campoTexto(dados, "repeticao"));
   const serie = emSerie ? lerSerie(lido.evento, entradaDaRegra(dados)) : null;
   if (serie && "erro" in serie) return falhou(serie.erro);
-  const lembretes = emSerie ? [] : lerLembretes(dias, horas);
+  const lembretes = lerLembretes(dias, horas);
   if (!lembretes) return falhou("Informe os dias de antecedência e o horário de cada lembrete.");
   const eu = await perfilAtual();
   if (!eu || !podeCriarEvento(eu, await areasDaPessoa(supabase, eu.id), categoria)) {
@@ -123,13 +123,16 @@ export async function criarEvento(categoriaId: string, eventoId: string, anterio
   const capa = await capaDoFormulario(supabase, dados);
   if (capa.erro) return falhou(capa.erro);
   const colunasComCapa = (evento: Evento) => ({ ...colunas(evento), capa_drive_id: capa.id });
-  const { data: pulados, error } = serie
-    ? await supabase.rpc("criar_serie", {
-        categoria: categoria.id,
-        regra: serie.regra,
-        primeiro_dia: serie.primeiroDia,
-        ocorrencias: serie.ocorrencias.map(colunasComCapa),
-      })
+  const argsDaSerie = serie && {
+    categoria: categoria.id,
+    regra: serie.regra,
+    primeiro_dia: serie.primeiroDia,
+    ocorrencias: serie.ocorrencias.map(colunasComCapa),
+  };
+  const { data: resultado, error } = argsDaSerie
+    ? lembretes.length
+      ? await supabase.rpc("criar_serie_com_lembretes", { ...argsDaSerie, solicitacao: eventoId, lembretes })
+      : await supabase.rpc("criar_serie", argsDaSerie)
     : lembretes.length
       ? await supabase.rpc("criar_evento_com_lembretes", {
           evento_id: eventoId,
@@ -143,11 +146,18 @@ export async function criarEvento(categoriaId: string, eventoId: string, anterio
   if (error) return falhou("Não foi possível criar o Evento.");
 
   revalidatePath("/");
-  if (!emSerie && Array.isArray(pulados) && pulados.length) {
-    const horarios = lembretes
-      .filter((_, i) => pulados.includes(i + 1))
-      .map(({ dias, hora }) => `${dias} ${dias === 1 ? "dia" : "dias"} antes às ${hora}`);
-    return { criado: true, aviso: `Evento criado. Lembretes com horários já passados ficaram de fora (${horarios.join(", ")}).` };
+  const pulados = emSerie ? resultado?.pulados : resultado;
+  if (Array.isArray(pulados) && pulados.length) {
+    const quantidades = new Map<number, number>();
+    for (const posicao of pulados) quantidades.set(posicao, (quantidades.get(posicao) ?? 0) + 1);
+    const horarios = lembretes.flatMap(({ dias, hora }, i) => {
+      const quantidade = quantidades.get(i + 1);
+      if (!quantidade) return [];
+      const horario = `${dias} ${dias === 1 ? "dia" : "dias"} antes às ${hora}`;
+      return [emSerie ? `${horario} em ${quantidade} ${quantidade === 1 ? "Ocorrência" : "Ocorrências"}` : horario];
+    });
+    const criado = emSerie ? "Série criada" : "Evento criado";
+    return { criado: true, aviso: `${criado}. Lembretes com horários já passados ficaram de fora (${horarios.join(", ")}).` };
   }
   redirect("/");
 }

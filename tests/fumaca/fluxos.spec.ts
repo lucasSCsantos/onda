@@ -52,7 +52,7 @@ async function cadastrar(page: Page, nome: string, convite?: string) {
 
 const hoje = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bahia" }).format(new Date());
 
-test("pula o primeiro domingo no formulário de repetição semanal", async ({ page }) => {
+test("pula o primeiro domingo ao criar uma Série com lembretes", async ({ page }) => {
   await cadastrar(page, "Abel Exceções", await novoConvite());
   const titulo = `Série com exceção ${crypto.randomUUID().slice(0, 8)}`;
 
@@ -64,14 +64,22 @@ test("pula o primeiro domingo no formulário de repetição semanal", async ({ p
   await page.getByRole("option", { name: "Toda semana" }).click();
   await page.getByRole("checkbox", { name: "Primeiro", exact: true }).check();
   await page.getByLabel(/^Depois de quantas Ocorrências/).fill("2");
+  await page.getByRole("button", { name: "Adicionar lembrete" }).click();
+  await page.getByLabel("Hora da postagem").fill("18:00");
+  await page.getByRole("button", { name: "Adicionar lembrete" }).click();
+  await page.getByLabel("Dias antes").nth(1).fill("10000");
+  await page.getByLabel("Hora da postagem").nth(1).fill("09:00");
   await page.getByRole("button", { name: "Criar Evento" }).click();
-  await expect(page.getByRole("heading", { name: "Próximos eventos" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("10000 dias antes às 09:00 em 2 Ocorrências");
 
   const { data: ocorrencias } = await admin.from("eventos").select("id,inicio,numero_da_ocorrencia")
     .eq("titulo", titulo).order("inicio").throwOnError();
   const diaLocal = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bahia" });
   expect(ocorrencias.map((evento) => diaLocal.format(new Date(evento.inicio)))).toEqual(["2031-02-09", "2031-02-16"]);
   expect(ocorrencias.map((evento) => evento.numero_da_ocorrencia)).toEqual([1, 2]);
+  const { data: postagens } = await admin.from("eventos").select("inicio").eq("titulo", `Lembrete — ${titulo}`)
+    .order("inicio").throwOnError();
+  expect(postagens.map((postagem) => diaLocal.format(new Date(postagem.inicio)))).toEqual(["2031-02-08", "2031-02-15"]);
   await page.goto(`/eventos/${ocorrencias[0].id}`);
   await expect(page.getByText(/exceto o primeiro domingo do mês/)).toBeVisible();
 });

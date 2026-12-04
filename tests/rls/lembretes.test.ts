@@ -49,3 +49,49 @@ it("cria os lembretes futuros vinculados e atribui a mídia ao reenviar a mesma 
   });
   expect(error?.code).toBe("42501");
 });
+
+it("cria lembretes para cada Ocorrência da Série e preserva o resultado no reenvio", async () => {
+  const ensino = await comFuncoes("Ensino", "lider", ["Líder do ensino"]);
+  const pequenoGrupo = await categoria("Pequeno grupo");
+  const args = {
+    solicitacao: crypto.randomUUID(),
+    categoria: pequenoGrupo.id,
+    regra: { frequencia: "semanal", dias: [0], excecoesMensais: [1], termino: { ocorrencias: 2 } },
+    primeiro_dia: "2031-02-02",
+    ocorrencias: ["2031-02-09", "2031-02-16"].map((dia) => eventoDe(pequenoGrupo.id, ensino.id, {
+      titulo: "Série com lembretes", inicio: `${dia}T22:00:00Z`, fim: `${dia}T23:00:00Z`,
+    })),
+    lembretes: [{ dias: 1, hora: "18:00" }, { dias: 3, hora: "12:00" }, { dias: 10000, hora: "09:00" }],
+  };
+  const postagem = await categoria("Postagem");
+  const proibido = await ensino.cliente.rpc("criar_serie_com_lembretes", { ...args, categoria: postagem.id });
+  expect(proibido.error?.code).toBe("42501");
+
+  const tituloInvalido = `Não deve ser gravado ${args.solicitacao}`;
+  const invalido = await ensino.cliente.rpc("criar_serie_com_lembretes", {
+    ...args,
+    ocorrencias: args.ocorrencias.map((o) => ({ ...o, titulo: tituloInvalido })),
+    lembretes: [{ dias: 1, hora: "25:00" }],
+  });
+  expect(invalido.error?.code).toBe("22023");
+  const { data: revertidas } = await ensino.cliente.from("eventos").select("id").eq("titulo", tituloInvalido).throwOnError();
+  expect(revertidas).toEqual([]);
+
+  const [primeira, reenvio] = await Promise.all([
+    ensino.cliente.rpc("criar_serie_com_lembretes", args).throwOnError(),
+    ensino.cliente.rpc("criar_serie_com_lembretes", args).throwOnError(),
+  ]);
+  expect(reenvio.data).toEqual(primeira.data);
+  expect(primeira.data.pulados).toEqual([3, 3]);
+  const { data: ocorrencias } = await ensino.cliente.from("eventos").select("id,inicio")
+    .eq("serie_id", primeira.data.serie_id).order("inicio").throwOnError();
+  expect(ocorrencias.map((o) => o.inicio.slice(0, 10))).toEqual(["2031-02-09", "2031-02-16"]);
+  const { data: postagens } = await ensino.cliente.from("eventos").select("evento_divulgado_id,inicio,status")
+    .in("evento_divulgado_id", ocorrencias.map((o) => o.id)).order("inicio").throwOnError();
+  expect(postagens).toEqual([
+    { evento_divulgado_id: ocorrencias[0].id, inicio: "2031-02-06T15:00:00+00:00", status: "rascunho" },
+    { evento_divulgado_id: ocorrencias[0].id, inicio: "2031-02-08T21:00:00+00:00", status: "rascunho" },
+    { evento_divulgado_id: ocorrencias[1].id, inicio: "2031-02-13T15:00:00+00:00", status: "rascunho" },
+    { evento_divulgado_id: ocorrencias[1].id, inicio: "2031-02-15T21:00:00+00:00", status: "rascunho" },
+  ]);
+});

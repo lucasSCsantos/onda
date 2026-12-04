@@ -4,12 +4,12 @@ import { useRef, useState } from "react";
 import { Campo, CampoDeHora } from "@/components/formulario";
 import { MAXIMO_DE_DIAS_ANTES, MAXIMO_DE_LEMBRETES, type CamposDeLembrete } from "@/dominio/lembretes";
 
-export function Lembretes({ iniciais = [], visivel }: { iniciais?: CamposDeLembrete[]; visivel: boolean }) {
+export function Lembretes({ iniciais = [] }: { iniciais?: CamposDeLembrete[] }) {
   const proximaChave = useRef(iniciais.length);
   const [linhas, setLinhas] = useState(() => iniciais.map((campos, chave) => ({ ...campos, chave })));
 
   return (
-    <fieldset disabled={!visivel} hidden={!visivel} className="rounded-lg border border-borda p-3">
+    <fieldset className="rounded-lg border border-borda p-3">
       <legend className="px-1 text-sm font-medium">Postagens de Lembrete</legend>
       <div className="flex flex-col gap-3">
         {linhas.map(({ chave, dias, hora }, i) => (
