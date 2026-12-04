@@ -184,7 +184,7 @@ export async function editarEvento(id: string, anterior: EstadoDoEvento, dados: 
     entradaDoFormulario(dados, gravado.categoria),
     gravado.categoria,
     lideranca.map((p) => p.valor),
-    { anterior: gravado, quem: eu, agora: new Date(), postagemDeLembrete: gravado.postagemDeLembrete },
+    { anterior: gravado, quem: eu, agora: new Date(), postagemDeLembrete: gravado.postagemDeLembrete, statusAntesDoAdiamento: gravado.statusAntesDoAdiamento },
     professores.map((p) => p.valor),
   );
   if ("erro" in lido) return falhou(lido.erro);

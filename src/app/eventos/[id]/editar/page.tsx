@@ -56,17 +56,18 @@ export default async function PaginaEditarEvento(props: PageProps<"/eventos/[id]
           <span aria-hidden className="size-3 rounded-full" style={{ backgroundColor: evento.categoria.cor }} />
           Editar Evento: {evento.categoria.nome}
         </h1>
-        {evento.status === "adiado" && (
-          <p className="text-sm text-texto-suave">Mudar a data ou o horário remarca o Evento, que volta a Planejado.</p>
-        )}
+        {evento.status === "adiado" && <p className="text-sm text-texto-suave">{evento.statusAntesDoAdiamento
+          ? "Este lembrete fica suspenso até a remarcação do Evento divulgado."
+          : "Mudar a data ou o horário remarca o Evento, que volta a Planejado."}</p>}
         <FormularioEvento
           acao={editarEvento.bind(null, evento.id)}
           categoria={evento.categoria}
           capaAtual={evento.temCapa ? evento.id : undefined}
           postagemDeLembrete={evento.postagemDeLembrete}
+          statusAntesDoAdiamento={evento.statusAntesDoAdiamento}
           lideranca={opcoes}
           professores={professores}
-          status={statusDaEdicao(eu, evento, agora)}
+          status={evento.statusAntesDoAdiamento ? ["adiado", "cancelado"] : statusDaEdicao(eu, evento, agora)}
           iniciais={iniciais}
           rotuloDaData={rotuloDaData(evento.categoria)}
           escopos={evento.serieId ? escoposDeEdicao(podeCriarEvento(eu, areas, evento.categoria)) : undefined}

@@ -35,6 +35,7 @@ export function FormularioEvento({
   escopos,
   capaAtual,
   postagemDeLembrete = false,
+  statusAntesDoAdiamento,
 }: {
   acao: (anterior: EstadoDoEvento, dados: FormData) => Promise<EstadoDoEvento>;
   categoria: CategoriaComArea;
@@ -51,6 +52,7 @@ export function FormularioEvento({
   escopos?: EscopoDeEdicao[];
   capaAtual?: string;
   postagemDeLembrete?: boolean;
+  statusAntesDoAdiamento?: Status | null;
 }) {
   const [estado, acao] = useActionState<EstadoDoEvento, FormData>(enviar, {});
   const [frequencia, setFrequencia] = useState(iniciais.repeticao ?? "");
@@ -141,7 +143,7 @@ export function FormularioEvento({
       {camposDaCriacao(categoria).map((c) => (
         <CampoEspecifico
           key={c.id}
-          campo={plataformaOpcional(postagemDeLembrete, statusSelecionado, c.nome) ? { ...c, obrigatorio: false } : c}
+          campo={plataformaOpcional(postagemDeLembrete, statusSelecionado, c.nome, statusAntesDoAdiamento) ? { ...c, obrigatorio: false } : c}
           pessoas={eCampoDeAula(c) ? [...lideranca, ...professores] : lideranca}
           valor={valor(nomeDoCampoEspecifico(c.id))}
         />

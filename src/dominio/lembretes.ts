@@ -4,8 +4,12 @@ export const MAXIMO_DE_DIAS_ANTES = 9_999_999;
 export type RegraDeLembrete = { dias: number; hora: string };
 export type CamposDeLembrete = { dias: string; hora: string };
 
-export function plataformaOpcional(lembrete: boolean, status: string, campo: string): boolean {
-  return lembrete && campo === "Plataforma" && (status === "rascunho" || status === "cancelado");
+export function lembretePodeFicarIncompleto(lembrete: boolean, status: string, statusAntesDoAdiamento?: string | null): boolean {
+  return lembrete && (status === "rascunho" || status === "cancelado" || (status === "adiado" && statusAntesDoAdiamento === "rascunho"));
+}
+
+export function plataformaOpcional(lembrete: boolean, status: string, campo: string, statusAntesDoAdiamento?: string | null): boolean {
+  return campo === "Plataforma" && lembretePodeFicarIncompleto(lembrete, status, statusAntesDoAdiamento);
 }
 
 export function lerLembretes(dias: FormDataEntryValue[], horas: FormDataEntryValue[]): RegraDeLembrete[] | null {

@@ -105,6 +105,7 @@ async function eventosDoFeed(servico: SupabaseClient, agora: Date): Promise<Even
         categorias(id, nativo_local, nativo_fim, nativo_observacoes, nativo_link, campos_das_categorias(id, nome, tipo))`,
       )
       .in("status", ["planejado", "confirmado", "realizado", "adiado"])
+      .is("lembrete_status_antes_de_adiar", null)
       .or(`fim.gte."${desde}",inicio.gte."${desde}"`)
       .order("inicio")
       .order("id")

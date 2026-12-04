@@ -3,7 +3,7 @@ import type { ItemDoChecklist } from "./checklist";
 import { nativosDe, NOMES_DOS_NATIVOS, type CampoNativo, type NativosDaCategoria } from "./campos-nativos";
 import { podeCriarEvento, type CampoCadastrado, type CampoDaCategoria } from "./catalogo";
 import { dataLocal, horaLocal, meiaNoite, somarDias } from "./fuso";
-import { plataformaOpcional } from "./lembretes";
+import { lembretePodeFicarIncompleto, plataformaOpcional } from "./lembretes";
 import { eCampoDeAula } from "./professores";
 
 /** Os estágios de um Evento. As transições são livres, menos o Realizado manual (podeMarcarRealizado). */
@@ -96,7 +96,7 @@ export function lerEvento(
 }
 
 /** O que a edição precisa saber: o Evento como está gravado, quem edita e quando. */
-export type ContextoDaEdicao = { anterior: Evento; quem: Pessoa; agora: Date; postagemDeLembrete?: boolean };
+export type ContextoDaEdicao = { anterior: Evento; quem: Pessoa; agora: Date; postagemDeLembrete?: boolean; statusAntesDoAdiamento?: Status | null };
 
 /**
  * Confere e converte a edição de um Evento, como `lerEvento`, com o que muda numa edição: qualquer Status, com o
@@ -108,10 +108,11 @@ export function lerEdicao(
   entrada: EntradaDeEvento,
   categoria: CategoriaDoEvento,
   lideranca: readonly string[],
-  { anterior, quem, agora, postagemDeLembrete = false }: ContextoDaEdicao,
+  { anterior, quem, agora, postagemDeLembrete = false, statusAntesDoAdiamento }: ContextoDaEdicao,
   professores: readonly string[] = [],
 ): { evento: Evento } | { erro: string } {
-  const lido = lerFormulario(entrada, categoria, lideranca, professores, STATUS, anterior, postagemDeLembrete);
+  const statusAceitos = statusAntesDoAdiamento ? ["adiado", "cancelado"] as const : STATUS;
+  const lido = lerFormulario(entrada, categoria, lideranca, professores, statusAceitos, anterior, postagemDeLembrete, statusAntesDoAdiamento);
   if ("erro" in lido) return lido;
   const evento = lido.evento;
 
@@ -130,7 +131,7 @@ export function lerEdicao(
     evento.inicio.getTime() !== anterior.inicio.getTime() ||
     (evento.fim?.getTime() ?? null) !== (anterior.fim?.getTime() ?? null) ||
     evento.diaInteiro !== anterior.diaInteiro;
-  if (anterior.status === "adiado" && evento.status === "adiado" && remarcado) evento.status = "planejado";
+  if (anterior.status === "adiado" && evento.status === "adiado" && remarcado && !statusAntesDoAdiamento) evento.status = "planejado";
 
   for (const c of categoria.campos) {
     if (c.tipo === "checklist" && anterior.campos[c.id] !== undefined) evento.campos[c.id] = anterior.campos[c.id];
@@ -147,6 +148,7 @@ function lerFormulario(
   statusAceitos: readonly Status[],
   anterior: Evento | null,
   postagemDeLembrete = false,
+  statusAntesDoAdiamento?: Status | null,
 ): { evento: Evento } | { erro: string } {
   const titulo = entrada.titulo.trim();
   if (!titulo) return { erro: "Dê um título ao Evento." };
@@ -155,7 +157,9 @@ function lerFormulario(
   if (!status) return { erro: "Escolha o Status." };
 
   const responsavel = entrada.responsavel || null;
-  if (!responsavel && status !== "rascunho") return { erro: "Escolha o Responsável, ou salve como Rascunho." };
+  if (!responsavel && status !== "rascunho" && !lembretePodeFicarIncompleto(postagemDeLembrete, status, statusAntesDoAdiamento)) {
+    return { erro: "Escolha o Responsável, ou salve como Rascunho." };
+  }
   if (responsavel && !lideranca.includes(responsavel) && responsavel !== anterior?.responsavel) {
     return { erro: "O Responsável precisa ser da Liderança." };
   }
@@ -176,7 +180,7 @@ function lerFormulario(
 
   const camposDaCategoria = postagemDeLembrete ? {
     ...categoria,
-    campos: categoria.campos.map((campo) => plataformaOpcional(true, status, campo.nome) ? { ...campo, obrigatorio: false } : campo),
+    campos: categoria.campos.map((campo) => plataformaOpcional(true, status, campo.nome, statusAntesDoAdiamento) ? { ...campo, obrigatorio: false } : campo),
   } : categoria;
   const campos = lerCampos(entrada.campos, camposDaCategoria, lideranca, professores, anterior?.campos ?? {});
   if ("erro" in campos) return campos;

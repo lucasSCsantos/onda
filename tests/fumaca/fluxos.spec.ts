@@ -103,8 +103,27 @@ test("cria uma Postagem de Lembrete pelo formulário e avisa do horário passado
   await expect(page.getByRole("status")).toContainText("20 dias antes às 09:00");
 
   const { data: origem } = await admin.from("eventos").select("id").eq("titulo", titulo).single().throwOnError();
-  const { data: postagens } = await admin.from("eventos").select("titulo,status").eq("evento_divulgado_id", origem.id).throwOnError();
-  expect(postagens).toEqual([{ titulo: `Lembrete — ${titulo}`, status: "rascunho" }]);
+  const { data: postagens } = await admin.from("eventos").select("id,titulo,status").eq("evento_divulgado_id", origem.id).throwOnError();
+  expect(postagens).toMatchObject([{ titulo: `Lembrete — ${titulo}`, status: "rascunho" }]);
+
+  await page.goto(`/eventos/${origem.id}/editar`);
+  await page.getByRole("combobox", { name: /^Status/ }).click();
+  await page.getByRole("option", { name: "Adiado" }).click();
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/eventos/${origem.id}$`));
+  const suspenso = await admin.from("eventos").select("status").eq("id", postagens[0].id).single().throwOnError();
+  expect(suspenso.data.status).toBe("adiado");
+
+  const dataNova = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bahia" })
+    .format(new Date(Date.now() + 12 * 86_400_000));
+  await page.goto(`/eventos/${origem.id}/editar`);
+  await page.getByLabel("Data", { exact: true }).fill(dataNova);
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/eventos/${origem.id}$`));
+  const retomado = await admin.from("eventos").select("status,inicio").eq("id", postagens[0].id).single().throwOnError();
+  const esperado = new Date(Date.parse(`${dataNova}T21:00:00Z`) - 86_400_000).toISOString();
+  expect(retomado.data.status).toBe("rascunho");
+  expect(new Date(retomado.data.inicio).toISOString()).toBe(esperado);
 });
 
 test("login por convite: a pessoa entra no Mural com a Função do convite", async ({ page }) => {
