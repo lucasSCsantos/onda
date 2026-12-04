@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { JANELA_PADRAO } from "@/dominio/cartao-de-chamada";
 import { haAniversariantesHoje } from "@/dominio/aniversarios";
+import { diaDe } from "@/dominio/eventos";
 import {
   HORA_DO_RESUMO_PADRAO,
   LEMBRETE_CURTO_PADRAO,
@@ -10,7 +11,7 @@ import {
   type PessoaDoPlano,
 } from "@/dominio/notificacoes";
 import { professoresDaAula } from "@/dominio/professores";
-import { diaDe, horaLocal, somarDias } from "@/dominio/fuso";
+import { horaLocal, somarDias } from "@/dominio/fuso";
 
 // O que está devido com o passar do tempo (lembretes, resumo semanal, Chamada pendente, Eventos sem Responsável): lê o que o
 // planejador precisa, pergunta a ele o que é devido agora (src/dominio/notificacoes.ts) e grava na fila. Quem já recebeu é
