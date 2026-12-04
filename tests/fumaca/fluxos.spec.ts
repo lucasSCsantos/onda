@@ -52,6 +52,30 @@ async function cadastrar(page: Page, nome: string, convite?: string) {
 
 const hoje = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bahia" }).format(new Date());
 
+test("pula o primeiro domingo no formulário de repetição semanal", async ({ page }) => {
+  await cadastrar(page, "Abel Exceções", await novoConvite());
+  const titulo = `Série com exceção ${crypto.randomUUID().slice(0, 8)}`;
+
+  await page.getByRole("link", { name: "Novo Evento" }).click();
+  await page.getByRole("link", { name: /Ensaio de louvor/ }).click();
+  await page.getByLabel("Título").fill(titulo);
+  await page.getByLabel("Data", { exact: true }).fill("2031-02-02");
+  await page.getByRole("combobox", { name: /^Repetir/ }).click();
+  await page.getByRole("option", { name: "Toda semana" }).click();
+  await page.getByRole("checkbox", { name: "Primeiro", exact: true }).check();
+  await page.getByLabel(/^Depois de quantas Ocorrências/).fill("2");
+  await page.getByRole("button", { name: "Criar Evento" }).click();
+  await expect(page.getByRole("heading", { name: "Próximos eventos" })).toBeVisible();
+
+  const { data: ocorrencias } = await admin.from("eventos").select("id,inicio,numero_da_ocorrencia")
+    .eq("titulo", titulo).order("inicio").throwOnError();
+  const diaLocal = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Bahia" });
+  expect(ocorrencias.map((evento) => diaLocal.format(new Date(evento.inicio)))).toEqual(["2031-02-09", "2031-02-16"]);
+  expect(ocorrencias.map((evento) => evento.numero_da_ocorrencia)).toEqual([1, 2]);
+  await page.goto(`/eventos/${ocorrencias[0].id}`);
+  await expect(page.getByText(/exceto o primeiro domingo do mês/)).toBeVisible();
+});
+
 test("cria uma Postagem de Lembrete pelo formulário e avisa do horário passado", async ({ page }) => {
   await cadastrar(page, "Abel Lembretes", await novoConvite());
   const titulo = `Ensaio com lembrete ${crypto.randomUUID().slice(0, 8)}`;

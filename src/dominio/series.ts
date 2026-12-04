@@ -10,8 +10,10 @@ import { dataLocal, meiaNoite } from "./fuso";
 /** `dias` é uma lista só para manter o formato da regra gravada; a regra aceita no máximo um dia da semana. */
 export const POSICOES_MENSAIS = [1, 2, 3, 4, "ultimo"] as const;
 type PosicaoMensal = (typeof POSICOES_MENSAIS)[number];
+export const POSICOES_DA_EXCECAO = [1, 2, 3, 4, 5, "ultimo"] as const;
+type PosicaoDaExcecao = (typeof POSICOES_DA_EXCECAO)[number];
 export type Repeticao =
-  | { frequencia: "semanal"; dias: number[] }
+  | { frequencia: "semanal"; dias: number[]; excecoesMensais?: PosicaoDaExcecao[] }
   | { frequencia: "mensal"; posicao: PosicaoMensal; diaDaSemana: number };
 
 export type Termino = { data: string } | { ocorrencias: number };
@@ -22,6 +24,7 @@ export type RegraDaSerie = Repeticao & { termino: Termino };
 export type EntradaDeRegra = {
   frequencia: string;
   dias: string[];
+  excecoesMensais?: string[];
   posicao?: string;
   diaDaSemana?: string;
   terminoPor: string;
@@ -39,7 +42,7 @@ export const MAXIMO_DE_MESES = 12;
 export const LIMITE_DA_SERIE = `A Série repete no máximo toda semana, por até ${MAXIMO_DE_MESES} meses.`;
 
 export const NOMES_DOS_DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
-export const ROTULOS_DAS_POSICOES = { 1: "Primeiro", 2: "Segundo", 3: "Terceiro", 4: "Quarto", ultimo: "Último" };
+export const ROTULOS_DAS_POSICOES = { 1: "Primeiro", 2: "Segundo", 3: "Terceiro", 4: "Quarto", 5: "Quinto", ultimo: "Último" };
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const DATA = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -89,7 +92,10 @@ export function lerRegra(entrada: EntradaDeRegra, primeiroDia: string): { regra:
     if (numero === null) return { erro: "Informe a data do Evento." };
     dias.push(diaDaSemana(numero));
   }
-  return { regra: { frequencia: "semanal", dias, termino: termino.termino } };
+  const escolhidas = new Set(entrada.excecoesMensais ?? []);
+  const excecoesMensais = POSICOES_DA_EXCECAO.filter((posicao) => escolhidas.has(String(posicao)));
+  if (escolhidas.size !== excecoesMensais.length) return { erro: "Escolha posições válidas para as exceções." };
+  return { regra: { frequencia: "semanal", dias, termino: termino.termino, ...(excecoesMensais.length ? { excecoesMensais } : {}) } };
 }
 
 function lerTermino(entrada: EntradaDeRegra, primeiroDia: string): { termino: Termino } | { erro: string } {
@@ -139,7 +145,14 @@ export function expandirSerie(regra: RegraDaSerie, primeiroDia: string): { datas
     }
   } else {
     for (let dia = primeiro; dia <= (ate ?? limite) && datas.length < quantas; dia++) {
-      if (regra.dias.includes(diaDaSemana(dia))) datas.push(diaDoNumero(dia));
+      if (!regra.dias.includes(diaDaSemana(dia))) continue;
+      if (regra.excecoesMensais?.length) {
+        const data = new Date(dia * DIA_MS);
+        const posicao = Math.ceil(data.getUTCDate() / 7);
+        const ultimo = new Date((dia + 7) * DIA_MS).getUTCMonth() !== data.getUTCMonth();
+        if (regra.excecoesMensais.some((p) => p === posicao || (p === "ultimo" && ultimo))) continue;
+      }
+      datas.push(diaDoNumero(dia));
     }
   }
 
@@ -187,16 +200,25 @@ export function lerSerie(modelo: Evento, entrada: EntradaDeRegra): { regra: Regr
 
 const NOMES_NO_PLURAL = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
 
+function ordinalDaPosicao(posicao: PosicaoDaExcecao, dia: number): string {
+  const ordinal = ROTULOS_DAS_POSICOES[posicao].toLowerCase();
+  return dia > 0 && dia < 6 ? ordinal.replace(/o$/, "a") : ordinal;
+}
+
 /** A regra em português, para a tela: "Toda semana, domingos, por 8 Ocorrências". */
 export function descreverRegra(regra: RegraDaSerie): string {
   const termino = "data" in regra.termino ? `até ${formatarDia(regra.termino.data)}` : `por ${regra.termino.ocorrencias} Ocorrências`;
   if (regra.frequencia === "mensal") {
     const dia = NOMES_DOS_DIAS[regra.diaDaSemana];
-    const posicao = ROTULOS_DAS_POSICOES[regra.posicao].toLowerCase();
-    const ordinal = regra.diaDaSemana > 0 && regra.diaDaSemana < 6 ? posicao.replace(/o$/, "a") : posicao;
+    const ordinal = ordinalDaPosicao(regra.posicao, regra.diaDaSemana);
     return `Todo mês, na data inicial e depois no dia correspondente (${ordinal} ${dia}), ${termino}`;
   }
-  return `Toda semana, ${regra.dias.map((d) => NOMES_NO_PLURAL[d]).join(", ")}, ${termino}`;
+  const dias = regra.dias.map((d) => NOMES_NO_PLURAL[d]).join(", ");
+  const dia = regra.dias[0];
+  const artigo = dia > 0 && dia < 6 ? "a" : "o";
+  const excecoes = regra.excecoesMensais?.map((p) => `${artigo} ${ordinalDaPosicao(p, dia)} ${NOMES_DOS_DIAS[dia]}`);
+  const exceto = excecoes?.length ? `, exceto ${new Intl.ListFormat("pt-BR").format(excecoes)} do mês` : "";
+  return `Toda semana, ${dias}${exceto}, ${termino}`;
 }
 
 // Edição ---------------------------------------------------------------------

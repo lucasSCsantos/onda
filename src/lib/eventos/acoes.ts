@@ -7,9 +7,9 @@ import { eChecklist, lerMudancaDoChecklist, mudarChecklist } from "@/dominio/che
 import { podeCriarEvento } from "@/dominio/catalogo";
 import { camposChecklist, lerEdicao, lerEvento, podeEditarEvento, type CategoriaDoEvento, type EntradaDeEvento, type Evento } from "@/dominio/eventos";
 import { lerLembretes, MAXIMO_DE_LEMBRETES, type CamposDeLembrete } from "@/dominio/lembretes";
-import { editarSerie, escoposDeEdicao, lerSerie, type EntradaDeRegra, type EscopoDeEdicao } from "@/dominio/series";
+import { editarSerie, escoposDeEdicao, lerSerie, POSICOES_DA_EXCECAO, type EntradaDeRegra, type EscopoDeEdicao } from "@/dominio/series";
 import { podeEditarSoAsObservacoes } from "@/dominio/professores";
-import { campoTexto, nomeDoCampoEspecifico } from "@/lib/campos";
+import { campoTexto, nomeDaExcecaoMensal, nomeDoCampoEspecifico } from "@/lib/campos";
 import { perfilAtual } from "@/lib/contas/perfil";
 import { registrarFalha } from "@/lib/logs/registrar";
 import { supabaseDoServidor } from "@/lib/supabase/servidor";
@@ -53,6 +53,7 @@ function entradaDaRegra(dados: FormData): EntradaDeRegra {
   return {
     frequencia: campoTexto(dados, "repeticao"),
     dias: [],
+    excecoesMensais: POSICOES_DA_EXCECAO.filter((posicao) => dados.has(nomeDaExcecaoMensal(posicao))).map(String),
     posicao: campoTexto(dados, "repeticao_posicao"),
     diaDaSemana: campoTexto(dados, "repeticao_dia"),
     terminoPor: campoTexto(dados, "termino_por"),

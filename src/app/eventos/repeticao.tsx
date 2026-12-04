@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Campo, CampoDeData, Radio, Selecao } from "@/components/formulario";
-import { MAXIMO_DE_MESES, MAXIMO_DE_OCORRENCIAS, NOMES_DOS_DIAS, POSICOES_MENSAIS, ROTULOS_DAS_POSICOES } from "@/dominio/series";
+import { CaixaDeMarcar, Campo, CampoDeData, Radio, Selecao } from "@/components/formulario";
+import { MAXIMO_DE_MESES, MAXIMO_DE_OCORRENCIAS, NOMES_DOS_DIAS, POSICOES_DA_EXCECAO, POSICOES_MENSAIS, ROTULOS_DAS_POSICOES } from "@/dominio/series";
+import { nomeDaExcecaoMensal } from "@/lib/campos";
 
 /** A repetição de um Evento novo: com ela, o Evento vira uma Série. `valor` devolve o que foi digitado, depois de um erro. */
 export function Repeticao({ valor, frequencia, aoMudar }: { valor: (nome: string) => string; frequencia: string; aoMudar: (frequencia: string) => void }) {
@@ -51,6 +52,19 @@ export function Repeticao({ valor, frequencia, aoMudar }: { valor: (nome: string
               : "A Série repete no dia da semana da data acima."}{" "}
             Cada Ocorrência é numerada e pode ser editada à parte.
           </p>
+
+          {!mensal && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1.5 text-sm font-medium">Repetir, exceto</legend>
+              <p className="text-sm text-texto-suave">Escolha quais posições desse dia da semana serão puladas em cada mês.</p>
+              <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
+                {POSICOES_DA_EXCECAO.map((posicao) => {
+                  const nome = nomeDaExcecaoMensal(posicao);
+                  return <CaixaDeMarcar key={posicao} name={nome} rotulo={ROTULOS_DAS_POSICOES[posicao]} defaultChecked={valor(nome) === "on"} />;
+                })}
+              </div>
+            </fieldset>
+          )}
 
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm text-texto-suave">Termina</legend>

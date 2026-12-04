@@ -41,6 +41,27 @@ async function umaSerie() {
 }
 
 describe("criar Série", () => {
+  it("grava e numera só os domingos fora da exceção mensal", async () => {
+    const mariana = await comFuncoes("Mariana", "lider", [MARIANA]);
+    const culto = await categoria("Culto");
+    const datas = ["2031-02-09", "2031-02-16", "2031-02-23", "2031-03-09"];
+    const args = {
+      categoria: culto.id,
+      regra: { frequencia: "semanal", dias: [0], excecoesMensais: [1], termino: { ocorrencias: 4 } },
+      primeiro_dia: "2031-02-02",
+    };
+    const colunas = (dias: string[]) => dias.map((dia) => ocorrencia(mariana.id, { inicio: `${dia}T18:00:00Z`, fim: null }));
+    const foraDaRegra = await mariana.cliente.rpc("criar_serie", {
+      ...args, ocorrencias: colunas(["2031-02-02", ...datas.slice(0, 3)]),
+    });
+    expect(foraDaRegra.error?.message).toContain("exceções");
+
+    const { data } = await mariana.cliente.rpc("criar_serie", { ...args, ocorrencias: colunas(datas) }).throwOnError();
+    const criadas = await ocorrenciasDa(data as string);
+    expect(criadas.map((o) => o.inicio.slice(0, 10))).toEqual(datas);
+    expect(criadas.map((o) => o.numero_da_ocorrencia)).toEqual([1, 2, 3, 4]);
+  });
+
   it.each([
     {
       frequencia: "semanal",

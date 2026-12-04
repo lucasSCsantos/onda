@@ -49,6 +49,30 @@ function erroDe(mudancas: Partial<EntradaDeRegra>, primeiroDia = "2026-10-21"): 
 }
 
 describe("expandir Séries", () => {
+  it("pula a primeira data e os demais primeiros e terceiros domingos, contando só as Ocorrências geradas", () => {
+    expect(datas({ excecoesMensais: ["1", "3"] }, "2026-11-01")).toEqual([
+      "2026-11-08", "2026-11-22", "2026-11-29", "2026-12-13",
+    ]);
+  });
+
+  it("pula o quinto domingo sem pular o último domingo de um mês com quatro", () => {
+    expect(datas({ excecoesMensais: ["5"], terminoOcorrencias: "2" }, "2026-11-29")).toEqual([
+      "2026-12-06", "2026-12-13",
+    ]);
+    expect(datas({ excecoesMensais: ["5"], terminoOcorrencias: "1" }, "2026-12-27")).toEqual(["2026-12-27"]);
+  });
+
+  it("recusa uma Série sem nenhuma data depois das exceções", () => {
+    expect(erroDe({ excecoesMensais: ["1"], terminoPor: "data", terminoData: "2026-11-07" }, "2026-11-01"))
+      .toBe("Nenhuma data cai nessa regra.");
+  });
+
+  it("pula o último domingo de meses com quatro ou cinco domingos", () => {
+    expect(datas({
+      excecoesMensais: ["ultimo"], terminoPor: "data", terminoData: "2027-01-03",
+    }, "2026-11-29")).toEqual(["2026-12-06", "2026-12-13", "2026-12-20", "2027-01-03"]);
+  });
+
   it("mantém a primeira data e só aplica o segundo sábado a partir do mês seguinte", () => {
     expect(datas({ frequencia: "mensal", posicao: "2", diaDaSemana: "6" }, "2026-08-01")).toEqual([
       "2026-08-01", "2026-09-12", "2026-10-10", "2026-11-14",
