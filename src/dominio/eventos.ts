@@ -241,11 +241,15 @@ function lerCampo(
   gravado: ValorDeCampo | undefined,
 ): ValorDeCampo | null | { erro: string } {
   const limpo = texto.trim();
-  if (campo.tipo === "lista") {
+  if (campo.tipo === "lista" || campo.tipo === "escolha_multipla") {
     const itens = limpo
       .split(/\r?\n/)
       .map((item) => item.trim())
       .filter(Boolean);
+    if (campo.tipo === "escolha_multipla") {
+      if (!itens.every((item) => campo.opcoes.includes(item))) return { erro: `Escolha apenas opções de “${campo.nome}”.` };
+      return itens.length > 0 ? [...new Set(itens)] : null;
+    }
     return itens.length > 0 ? itens : null;
   }
   if (!limpo) return null;

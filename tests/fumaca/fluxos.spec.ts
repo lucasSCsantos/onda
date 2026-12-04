@@ -102,6 +102,40 @@ test("criar um Evento com capa e abri-lo pelo calendário no celular", async ({ 
   expect(larguraExcedida).toBeLessThanOrEqual(0);
 });
 
+test("Postagem exige uma plataforma e mostra a seleção ao criar e editar", async ({ page }) => {
+  test.slow();
+  await cadastrar(page, "Abel Postagem", await novoConviteDeAdmin());
+  const titulo = `Postagem de fumaça ${crypto.randomUUID().slice(0, 8)}`;
+  await page.getByRole("link", { name: "Novo Evento" }).click();
+  await page.waitForURL("**/eventos/novo");
+  await page.getByRole("link", { name: /^Postagem\b/ }).click();
+  await page.waitForURL("**/eventos/novo/*");
+  await page.getByLabel("Título").fill(titulo);
+  await page.getByLabel("Publicação", { exact: true }).fill(hoje());
+
+  const criar = page.getByRole("button", { name: "Criar Evento" });
+  await criar.click();
+  await expect(page.getByText("Preencha “Plataforma”.", { exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Instagram" }).check();
+  await page.getByRole("checkbox", { name: "YouTube" }).check();
+  await criar.click();
+  await page.waitForURL((url) => url.pathname === "/");
+
+  await page.goto("/calendario?visao=lista");
+  const postagem = page.getByRole("region", { name: "Lista", exact: true }).getByRole("link", { name: titulo, exact: true });
+  await expect(postagem).toHaveCount(1);
+  await expect(postagem.locator("xpath=ancestor::li[1]")).toContainText("Instagram, YouTube");
+  await postagem.click();
+  await expect(page.getByText("Instagram, YouTube", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Editar", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Instagram" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "YouTube" })).toBeChecked();
+  await page.getByRole("checkbox", { name: "WhatsApp" }).check();
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/editar$/, { timeout: 20_000 });
+  await expect(page.getByText("Instagram, WhatsApp, YouTube", { exact: true })).toBeVisible();
+});
+
 test("menu hambúrguer: abre, mostra os destinos, fecha com Esc e ao navegar", async ({ page }) => {
   await cadastrar(page, "Menu de Fumaça", await novoConvite());
   const botao = page.getByRole("button", { name: "Abrir menu" });

@@ -107,6 +107,7 @@ export type EventoListado = {
   status: Status;
   categoria: { nome: string; cor: string };
   responsavel: string | null;
+  plataformas?: string;
   categoriaId: string;
   area: string;
   /** Ids do Responsável, do Professor e do Auxiliar, para o filtro "meus eventos". */
@@ -118,6 +119,14 @@ export type EventoListado = {
   /** A Categoria faz Chamada (como a EBD). */
   temChamada: boolean;
 };
+
+function plataformasDaPostagem(evento: EventoDoBanco): string | undefined {
+  if (evento.categorias.nome !== "Postagem") return;
+  const campo = evento.categorias.campos_das_categorias.find(({ nome }) => nome === "Plataforma");
+  const valor = campo && evento.campos[campo.id];
+  if (typeof valor === "string") return valor;
+  if (Array.isArray(valor) && valor.every((item) => typeof item === "string")) return valor.join(", ");
+}
 
 type EventoDoBanco = {
   id: string;
@@ -179,6 +188,7 @@ export async function eventos(supabase: SupabaseClient, periodo?: { inicio: Date
       envolvidos: envolvidosDoEvento(e.responsavel_id, e.campos, e.categorias.campos_das_categorias),
       semProfessor: semProfessor(e.campos, e.categorias.campos_das_categorias),
       professores: professoresDaAula(e.campos, e.categorias.campos_das_categorias),
+      plataformas: plataformasDaPostagem(e),
       temChamada: e.categorias.tem_chamada,
     };
   });

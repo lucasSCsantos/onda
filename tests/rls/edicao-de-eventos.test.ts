@@ -95,7 +95,7 @@ describe("editar Evento", () => {
     expect(await editou(carol.cliente, id, { campos: { [plataforma]: "TikTok" } })).toBe(false);
     expect(await editou(carol.cliente, id, { campos: {} })).toBe(false);
     expect(await editou(carol.cliente, id, { campos: { [plataforma]: "Instagram", [crypto.randomUUID()]: "intruso" } })).toBe(false);
-    expect(await editou(carol.cliente, id, { campos: { [plataforma]: "YouTube" } })).toBe(true);
+    expect(await editou(carol.cliente, id, { campos: { [plataforma]: ["Instagram", "YouTube"] } })).toBe(true);
   });
 
   it("um Responsável desativado pode ficar, mas ninguém escolhe um desativado", async () => {

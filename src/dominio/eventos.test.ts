@@ -158,6 +158,16 @@ describe("campos específicos da Categoria", () => {
     expect(erro(comCampos({ encontro: "2026-11-02" }, categoria))).toBe("“encontro” precisa ser uma data e hora.");
   });
 
+  it("uma Postagem exige plataformas válidas e guarda todas as selecionadas", () => {
+    const categoria = CATALOGO_INICIAL.categorias.find(({ nome }) => nome === "Postagem")!;
+    const postagem = { ...categoria, campos: categoria.campos.map((campo) => ({ ...campo, id: campo.nome })) };
+    const ler = (Plataforma: string) => lerEvento(entrada({ campos: { Plataforma } }), postagem, LIDERANCA);
+
+    expect(evento(ler("Instagram\nYouTube")).campos.Plataforma).toEqual(["Instagram", "YouTube"]);
+    expect(erro(ler(""))).toBe("Preencha “Plataforma”.");
+    expect(erro(ler("Instagram\nTikTok"))).toBe("Escolha apenas opções de “Plataforma”.");
+  });
+
   it("escolha aceita só uma das opções", () => {
     const postagem = { nome: "Postagem", campos: [campo("plataforma", "escolha", true, ["Instagram", "YouTube"])] };
     expect(evento(comCampos({ plataforma: "YouTube" }, postagem)).campos.plataforma).toBe("YouTube");
